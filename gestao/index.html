@@ -71,6 +71,8 @@
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
     <symbol id="i-cube" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></symbol>
     <symbol id="i-tree" viewBox="0 0 24 24"><path d="M12 3 7 9h3l-4 5h3l-4 5h14l-4-5h3l-4-5h3zM12 19v2"/></symbol>
+    <symbol id="i-tools" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0 5 5L21 13l-8 8-3-3 1.3-1.3a4 4 0 0 0-5-5L3 8l5-5 3 3-1.3 1.3a4 4 0 0 0 5 0z"/></symbol>
+    <symbol id="i-cut" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></symbol>
   </defs>
 </svg>
 
@@ -86,7 +88,7 @@
     <button class="tab" data-action="tab" data-tab="history"><svg class="ic"><use href="#i-history"/></svg>Histórico</button>
     <button class="tab" data-action="tab" data-tab="stock"><svg class="ic"><use href="#i-box"/></svg>Estoque</button>
     <button class="tab" data-action="tab" data-tab="gallery"><svg class="ic"><use href="#i-image"/></svg>Galeria</button>
-    <button class="tab" data-action="tab" data-tab="arvore"><svg class="ic"><use href="#i-tree"/></svg>Árvore 3D</button>
+    <button class="tab" data-action="tab" data-tab="tools"><svg class="ic"><use href="#i-tools"/></svg>Ferramentas</button>
     <button class="tab" data-action="tab" data-tab="settings"><svg class="ic"><use href="#i-gear"/></svg>Ajustes</button>
   </nav>
   <div id="goal-rings" class="goal-rings" hidden></div>
@@ -248,13 +250,19 @@
     <div id="gallery-body"></div>
   </section>
 
-  <!-- ÁRVORE DE NOMES 3D (gerador em arvore.html, carregado na primeira vez que a aba abre) -->
-  <section id="view-arvore" class="view" hidden>
+  <!-- FERRAMENTAS: cada ferramenta é uma página própria, carregada num iframe na primeira vez que é aberta.
+       Os iframes ficam carregados ao trocar de ferramenta, para não perder o trabalho em andamento. -->
+  <section id="view-tools" class="view" hidden>
     <div class="view-head">
-      <div><h1>Árvore de Nomes 3D</h1><p class="sub">Monte a árvore com os nomes do cliente e exporte STL/3MF para imprimir.</p></div>
-      <div class="actions"><a class="btn" href="arvore.html" target="_blank" rel="noopener"><svg class="ic"><use href="#i-link"/></svg>Abrir em tela cheia</a></div>
+      <div><h1 id="tool-title">Ferramentas</h1><p class="sub" id="tool-sub"></p></div>
+      <div class="actions"><a id="tool-full" class="btn" href="arvore.html" target="_blank" rel="noopener"><svg class="ic"><use href="#i-link"/></svg>Abrir em tela cheia</a></div>
     </div>
-    <iframe id="arvore-frame" class="arvore-frame" title="Gerador da Árvore de Nomes 3D" data-src="arvore.html"></iframe>
+    <div class="tool-menu" role="tablist" aria-label="Ferramentas">
+      <button class="tool-pick" role="tab" data-action="tool" data-tool="arvore"><svg class="ic"><use href="#i-tree"/></svg><span><b>Árvore de Nomes 3D</b><small>Nomes do cliente em STL/3MF</small></span></button>
+      <button class="tool-pick" role="tab" data-action="tool" data-tool="cortador"><svg class="ic"><use href="#i-cut"/></svg><span><b>Cortador 3D</b><small>Cortar, pintar e conectores</small></span></button>
+    </div>
+    <iframe id="tool-frame-arvore" class="tool-frame" title="Gerador da Árvore de Nomes 3D" data-src="arvore.html" hidden></iframe>
+    <iframe id="tool-frame-cortador" class="tool-frame" title="Cortador 3D" data-src="cortador-3d/index.html" allow="fullscreen" hidden></iframe>
   </section>
 
   <!-- AJUSTES -->

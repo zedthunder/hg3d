@@ -159,15 +159,35 @@
     if (tab === 'products') renderProducts();
     if (tab === 'settings') fillSettings();
     if (tab === 'gallery') openGallery();
-    if (tab === 'arvore') openArvore();
+    if (tab === 'tools') openTool();
     window.scrollTo(0, 0);
   }
 
-  /* ---------- árvore de nomes 3D ---------- */
-  // O gerador é pesado (3D): só carrega na primeira vez que a aba é aberta
-  function openArvore() {
-    const frame = $('#arvore-frame');
-    if (frame && !frame.src) frame.src = frame.dataset.src;
+  /* ---------- ferramentas (árvore de nomes 3D, cortador 3D) ---------- */
+  const TOOLS = {
+    arvore: { title: 'Árvore de Nomes 3D', sub: 'Monte a árvore com os nomes do cliente e exporte STL/3MF para imprimir.', href: 'arvore.html' },
+    cortador: { title: 'Cortador 3D', sub: 'Corte modelos em peças, pinte por cor, adicione pinos e encaixes e exporte 3MF multicolor.', href: 'cortador-3d/index.html' },
+  };
+  const TOOL_KEY = 'hg-gestao-tool';
+  // As ferramentas são pesadas (3D): cada uma só carrega na primeira vez que é aberta
+  function openTool(name) {
+    if (!TOOLS[name]) { try { name = localStorage.getItem(TOOL_KEY); } catch (e) {} }
+    if (!TOOLS[name]) name = 'arvore';
+    try { localStorage.setItem(TOOL_KEY, name); } catch (e) {}
+    const t = TOOLS[name];
+    $('#tool-title').textContent = t.title;
+    $('#tool-sub').textContent = t.sub;
+    $('#tool-full').href = t.href;
+    $$('.tool-pick').forEach((b) => {
+      const on = b.dataset.tool === name;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    $$('.tool-frame').forEach((f) => {
+      const on = f.id === `tool-frame-${name}`;
+      if (on && !f.src) f.src = f.dataset.src;
+      f.hidden = !on;
+    });
   }
 
   /* ---------- formulário do item ---------- */
@@ -939,19 +959,27 @@
     const sales = salesInMonth(state.history, key);
     const open = state.history.filter((o) => !isApproved(o));
     const openTotal = money(open.reduce((a, o) => a + orderTotals(o.items).price, 0));
-    // Lucro realizado: pedidos concluídos. Lucro previsto: aprovados que ainda falta concluir.
+    // Vendido: pelo mês da aprovação (quando a venda fechou).
+    // Lucro realizado: pelo mês em que o pedido foi concluído.
+    // Lucro previsto: todos os aprovados ainda não concluídos, de qualquer mês.
     const profitOf = (list) => money(list.reduce((a, o) => a + orderTotals(o.items).profit, 0));
-    const done = sales.orders.filter(isDone);
-    const pending = sales.orders.filter((o) => !isDone(o));
+    const approvedAll = state.history.filter(isApproved);
+    const done = approvedAll.filter((o) => isDone(o) && monthKey(o.doneAt || o.approvedAt) === key);
+    const pending = approvedAll.filter((o) => !isDone(o));
     const realized = profitOf(done);
     const expected = profitOf(pending);
+    const isCurrentMonth = key === monthKey(new Date());
     $('#dash-kpis').innerHTML = `
       <div class="panel kpi"><span>Vendido em ${esc(shortMonth)}</span><b>${fmtMoney(sales.price)}</b><small>${plural(sales.count, 'pedido aprovado', 'pedidos aprovados')}</small></div>
-      <div class="panel kpi ${realized < 0 ? 'bad' : 'good'}"><span>Lucro realizado</span><b>${fmtMoney(realized)}</b><small>${plural(done.length, 'pedido concluído', 'pedidos concluídos')}</small></div>
-      <div class="panel kpi kpi-expected"><span>Lucro previsto</span><b>${fmtMoney(expected)}</b><small>${plural(pending.length, 'pedido', 'pedidos')} a concluir</small></div>
+      <div class="panel kpi ${realized < 0 ? 'bad' : 'good'}"><span>Lucro realizado em ${esc(shortMonth)}</span><b>${fmtMoney(realized)}</b><small>${plural(done.length, 'pedido concluído', 'pedidos concluídos')} no mês</small></div>
+      <div class="panel kpi kpi-expected"><span>Lucro previsto</span><b>${fmtMoney(expected)}</b><small>${plural(pending.length, 'pedido', 'pedidos')} a concluir, de todos os meses</small></div>
       <div class="panel kpi"><span>Orçamentos abertos</span><b>${open.length}</b><small>${fmtMoney(openTotal)} em aberto</small></div>`;
 
-    renderDashOrders(sales, shortMonth);
+    // Pedidos aprovados em outro mês que também aparecem aqui: os concluídos neste mês
+    // (o lucro entra no realizado daqui) e, no mês atual, os que ainda faltam concluir.
+    const carried = approvedAll.filter((o) => monthKey(o.approvedAt) !== key
+      && (isDone(o) ? done.includes(o) : isCurrentMonth));
+    renderDashOrders(sales, shortMonth, carried, key);
 
     renderGoals();
     renderOpenQuotes(open);
@@ -1033,11 +1061,14 @@
       <input type="search" data-search-list="${name}" value="${esc(lists[name].query)}" placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}">
     </label>`;
 
-  function orderRowHtml(o) {
+  function orderRowHtml(o, key = '') {
     const t = orderTotals(o.items);
+    // Pedido de outro mês que segue na lista: etiqueta com o mês da aprovação.
+    const from = key && monthKey(o.approvedAt) !== key
+      ? ` <span class="badge from-month">de ${esc(new Date(o.approvedAt).toLocaleDateString('pt-BR', { month: 'long' }))}</span>` : '';
     return `<div class="dash-row">
       <div class="dash-row-main">
-        <div class="hist-title">${esc(refLabel(o.ref))} · ${esc(o.client || 'Sem cliente')}</div>
+        <div class="hist-title">${esc(refLabel(o.ref))} · ${esc(o.client || 'Sem cliente')}${from}</div>
         <div class="hist-meta">${fmtDate(o.approvedAt)} · ${esc(o.items.map((i) => `${i.result.qty}× ${i.input.name}`).join(', '))}</div>
       </div>
       <div class="dash-row-right">
@@ -1069,9 +1100,9 @@
   const emptySearch = (query) => `<div class="empty empty-sm"><span class="empty-ic">${icon('search')}</span><strong>Nada encontrado</strong><span>Nenhum resultado para “${esc(query)}”.</span></div>`;
 
   /* Pedidos aprovados do mês: cabeçalho fixo; a lista e as páginas se redesenham ao pesquisar. */
-  function renderDashOrders(sales, shortMonth) {
+  function renderDashOrders(sales, shortMonth, carried = [], key = '') {
     const el = $('#dash-orders');
-    if (!sales.count) {
+    if (!sales.count && !carried.length) {
       el.innerHTML = `<div class="panel-head"><h2>Pedidos aprovados em ${esc(shortMonth)}</h2></div>
         <div class="empty empty-sm"><span class="empty-ic">${icon('check')}</span><strong>Nenhum pedido neste mês</strong><span>Aprove um orçamento para o valor entrar aqui.</span></div>`;
       return;
@@ -1087,11 +1118,11 @@
     const ui = lists.orders;
     // Em produção primeiro, depois os que aguardam e por último os concluídos (mais recentes no topo de cada grupo).
     const rank = (o) => (o.stage === 'production' ? 0 : o.stage === 'done' ? 2 : 1);
-    const found = sales.orders.filter((o) => matchesQuery(o, ui.query))
+    const found = [...carried, ...sales.orders].filter((o) => matchesQuery(o, ui.query))
       .sort((a, b) => rank(a) - rank(b) || new Date(b.approvedAt) - new Date(a.approvedAt));
     const { items, pages, start } = pageOf(found, ui);
     $('#dash-orders-list').innerHTML = found.length
-      ? items.map(orderRowHtml).join('') + pagerHtml('orders', found.length, ui, pages, start, found.length === 1 ? 'pedido' : 'pedidos')
+      ? items.map((o) => orderRowHtml(o, key)).join('') + pagerHtml('orders', found.length, ui, pages, start, found.length === 1 ? 'pedido' : 'pedidos')
       : emptySearch(ui.query);
   }
 
@@ -1639,6 +1670,7 @@
   /* ---------- ações (cliques) ---------- */
   const actions = {
     tab: (b, ev) => { ev.preventDefault(); setTab(b.dataset.tab); },
+    tool: (b) => openTool(b.dataset.tool),
     mode: (b) => {
       state.draft.mode = b.dataset.mode;
       if (b.dataset.mode === 'plates' && !state.draft.colors.length) state.draft.colors = [newColor()];

@@ -1,0 +1,2418 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Cortador & Pintor 3D</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#14161b;--panel:#1c1f26;--panel2:#242832;--line:#313642;--txt:#e6e8ee;--mut:#8b92a3;--acc:#ff7a1a;--acc2:#ffa45c;--ok:#3ecf8e;--bad:#ff5d5d}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:13px/1.4 system-ui,Segoe UI,Roboto,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:6px 10px;cursor:pointer;transition:.15s}
+button:hover{border-color:var(--acc);}
+button.primary{background:var(--acc);border-color:var(--acc);color:#111;font-weight:600}
+button.primary:hover{background:var(--acc2)}
+button:disabled{opacity:.4;cursor:default}
+input[type=number],input[type=text],select{font:inherit;color:var(--txt);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 6px;width:100%}
+input[type=range]{width:100%;accent-color:var(--acc)}
+label{display:block;color:var(--mut);margin:10px 0 4px;font-size:12px}
+.row{display:flex;gap:6px;align-items:center}
+.row>*{flex:1}
+#app{display:grid;grid-template-columns:64px 270px 1fr 280px;grid-template-rows:48px 1fr 26px;height:100%}
+header{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+header .logo{font-weight:700;font-size:15px;margin-right:14px;display:flex;gap:8px;align-items:center}
+header .logo span{color:var(--acc)}
+header .sp{flex:1}
+#rail{background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:6px;padding:8px 6px}
+#rail button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px;font-size:10px;color:var(--mut)}
+#rail button svg{width:22px;height:22px}
+#rail button.on{border-color:var(--acc);color:var(--acc);background:#2a2018}
+#left,#right{background:var(--panel);overflow:auto;padding:12px}
+#left{border-right:1px solid var(--line)}
+#right{border-left:1px solid var(--line)}
+h3{margin:4px 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)}
+.sec{border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:12px}
+.hint{color:var(--mut);font-size:12px;margin:8px 0}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;background:transparent}
+.seg button.on{background:var(--acc);color:#111;font-weight:600}
+#view{position:relative;overflow:hidden}
+#view canvas{display:block;width:100%;height:100%;outline:none}
+#drop{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+#drop .box{pointer-events:auto;text-align:center;padding:28px 36px;border:2px dashed var(--line);border-radius:14px;background:#1c1f26cc}
+#drop.hide{display:none}
+#drop.over .box{border-color:var(--acc)}
+.pal{display:flex;flex-wrap:wrap;gap:6px}
+.sw{width:32px;height:32px;border-radius:8px;border:2px solid #0000;box-shadow:0 0 0 1px var(--line) inset;cursor:pointer;position:relative}
+.sw.on{border-color:var(--acc);box-shadow:0 0 0 2px #111 inset}
+.sw i{position:absolute;right:2px;bottom:0;font-size:9px;font-style:normal;color:#000;text-shadow:0 0 2px #fff}
+.parts{display:flex;flex-direction:column;gap:4px}
+.part{display:flex;align-items:center;gap:6px;padding:6px;border:1px solid var(--line);border-radius:7px;cursor:pointer;background:var(--bg)}
+.part.on{border-color:var(--acc);background:#2a2018}
+.part .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.part .ct{color:var(--mut);font-size:11px}
+.part button{padding:2px 6px;font-size:12px;background:transparent;border-color:transparent}
+.part button:hover{border-color:var(--line)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+footer{grid-column:1/-1;display:flex;gap:18px;align-items:center;padding:0 12px;background:var(--panel);border-top:1px solid var(--line);color:var(--mut);font-size:12px}
+#toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:#000c;padding:8px 16px;border-radius:8px;opacity:0;transition:.25s;pointer-events:none}
+#toast.show{opacity:1}
+#busy{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;font-size:15px;z-index:9}
+#busy.show{display:flex}
+.tool{display:none}.tool.on{display:block}
+kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11px}
+.modal{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:8}
+.modal.show{display:flex}
+.modal .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 22px;width:min(440px,92vw);box-shadow:0 20px 60px #0008}
+.modal h2{margin:0 0 6px;font-size:17px}
+.modal .opt{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:12px;background:var(--bg)}
+.modal .opt>label:first-child{margin-top:0;color:var(--txt);font-weight:600;display:flex;gap:8px;align-items:center}
+.fit-ok{color:var(--ok)}.fit-bad{color:var(--bad)}
+</style>
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js"
+}}
+</script>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ff7a1a" stroke-width="2"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg>Cortador <span>3D</span></div>
+    <button id="bOpen" class="primary">Abrir modelo</button>
+    <button id="bSample">Exemplo</button>
+    <button id="bSaveProj" title="Baixa um arquivo de projeto (.c3d) com peças, cores e configurações (Ctrl+S)">💾 Salvar projeto</button>
+    <input id="file" type="file" accept=".stl,.obj,.3mf,.c3d" multiple hidden>
+    <button id="bUndo" title="Ctrl+Z">↶ Desfazer</button>
+    <button id="bRedo" title="Ctrl+Y">↷ Refazer</button>
+    <div class="sp"></div>
+    <button id="bSmooth" class="primary" title="Sombreamento suave: só muda a aparência na tela, não o arquivo">◐ Suave</button>
+    <button id="bWire" title="Mostrar triângulos">▦ Wireframe</button>
+    <button id="bFrame" title="Enquadrar (F)">⤢ Enquadrar</button>
+  </header>
+
+  <nav id="rail">
+    <button data-tool="view" class="on" title="Visualizar / selecionar (V)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4l7 17 2-7 7-2z"/></svg>Selecionar</button>
+    <button data-tool="smart" title="Seleção Smart (S)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.2 5.3L20 9l-4.4 3.8L17 19l-5-3-5 3 1.4-6.2L4 9l5.8-.7z"/></svg>Smart</button>
+    <button data-tool="cut" title="Cortar (C)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/></svg>Cortar</button>
+    <button data-tool="conn" title="Conectores: pino e encaixe (K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="14" width="18" height="7" rx="1"/><path d="M10 14V6h4v8"/><path d="M10 6l1-2h2l1 2"/></svg>Conector</button>
+    <button data-tool="paint" title="Pincel (B)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 2l4 4-11 11-4-4z"/><path d="M7 13c-3 0-4 2-4 4 0 1-1 2-2 2 2 2 6 2 8 0 1-1 1-3 1-3"/></svg>Pincel</button>
+    <button data-tool="fill" title="Balde (G)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 11l-8-8-8.5 8.5a2 2 0 000 3l5 5a2 2 0 003 0z"/><path d="M5 2l5 5M2 13h15M22 20a2 2 0 01-4 0c0-1.6 2-4 2-4s2 2.4 2 4z"/></svg>Balde</button>
+  </nav>
+
+  <aside id="left">
+    <!-- VIEW -->
+    <div class="tool on" data-panel="view">
+      <div class="sec">
+        <h3>Selecionar</h3>
+        <p class="hint">Clique numa peça para selecionar. Arraste para girar, botão direito para mover, roda para zoom.</p>
+      </div>
+      <div class="sec" id="xformSec">
+        <h3>Peça selecionada</h3>
+        <div id="dims" class="hint">Nenhuma peça selecionada.</div>
+        <label>Girar 90°</label>
+        <div class="grid3"><button data-rot="x">X</button><button data-rot="y">Y</button><button data-rot="z">Z</button></div>
+        <label>Escala (%)</label>
+        <div class="row"><input id="scalePct" type="number" value="100" min="1"><button id="bScale">Aplicar</button></div>
+        <label>Ferramentas</label>
+        <div class="grid2">
+          <button id="bDrop">Apoiar na mesa</button>
+          <button id="bSplitLoose">Separar partes soltas</button>
+          <button id="bDup">Duplicar</button>
+          <button id="bArrange">Organizar mesa</button>
+        </div>
+      </div>
+      <div class="sec">
+        <h3>Área de impressão e tamanho</h3>
+        <label>Área X / Y / Z (mm)</label>
+        <div class="grid3"><input id="arX" type="number" min="1"><input id="arY" type="number" min="1"><input id="arZ" type="number" min="1"></div>
+        <label>Tamanho do modelo</label>
+        <div class="row"><input id="tgtSize" type="number" min="1" step="1" value="120"><select id="tgtAxis"><option value="z">mm de altura</option><option value="max">mm no maior lado</option></select></div>
+        <div class="grid2" style="margin-top:6px"><button id="bApplySize">Aplicar tamanho</button><button id="bFitArea">Caber na área</button></div>
+        <div id="fitInfo" class="hint"></div>
+        <p class="hint">Age na peça selecionada ou, sem seleção, em todas as visíveis juntas (a montagem é mantida).</p>
+      </div>
+      <div class="sec">
+        <h3>Compactador</h3>
+        <label>Manter <span id="cmpLbl">50%</span> dos triângulos</label>
+        <input id="cmpPct" type="range" min="5" max="95" value="50">
+        <div id="cmpInfo" class="hint"></div>
+        <button id="bCompact" style="width:100%">Compactar malha</button>
+        <p class="hint">Reduz modelos pesados mantendo a forma e as cores. Age na peça selecionada ou, sem seleção, em todas as visíveis.</p>
+      </div>
+      <p class="hint">Atalhos: <kbd>V</kbd> selecionar · <kbd>S</kbd> smart · <kbd>C</kbd> cortar · <kbd>B</kbd> pincel · <kbd>G</kbd> balde · <kbd>[</kbd> <kbd>]</kbd> tamanho do pincel · <kbd>Del</kbd> apagar peça</p>
+    </div>
+
+    <!-- CUT -->
+    <div class="tool" data-panel="cut">
+      <div class="sec">
+        <h3>Corte por plano</h3>
+        <p class="hint" id="cutTarget">Alvo: todas as peças visíveis</p>
+        <label>Orientação</label>
+        <div class="grid3"><button data-preset="front">Frontal</button><button data-preset="side">Lateral</button><button data-preset="top">Horizontal</button></div>
+        <label>Alças na tela</label>
+        <div class="seg" id="gizmoSeg"><button data-gz="translate" class="on">Mover</button><button data-gz="rotate">Girar</button><button data-gz="off">Ocultar</button></div>
+        <label>Deslocar ao longo do plano</label>
+        <input id="cutPos" type="range" min="0" max="1000" value="500">
+        <label>Centro X / Y / Z (mm)</label>
+        <div class="grid3"><input id="pX" type="number" step="0.5"><input id="pY" type="number" step="0.5"><input id="pZ" type="number" step="0.5"></div>
+        <label>Rotação X / Y / Z (°)</label>
+        <div class="grid3"><input id="rX" type="number" step="1"><input id="rY" type="number" step="1"><input id="rZ" type="number" step="1"></div>
+        <label>Placa: largura / altura (mm)</label>
+        <div class="grid2"><input id="plW" type="number" step="1" min="1"><input id="plH" type="number" step="1" min="1"></div>
+        <p class="hint">O corte usa o plano inteiro. O tamanho da placa limita a barreira da seleção Smart.</p>
+        <label>Afastar as metades (mm)</label>
+        <input id="cutGap" type="number" value="6" min="0" step="1">
+        <label style="display:flex;gap:6px;align-items:center;color:var(--txt)"><input id="cutCap" type="checkbox" checked style="width:auto"> Fechar a face do corte (tampa)</label>
+        <label style="display:flex;gap:6px;align-items:center;color:var(--txt)"><input id="cutPreview" type="checkbox" style="width:auto"> Pré-visualizar (ocultar lado de cima)</label>
+        <div class="row" style="margin-top:12px"><button id="bResetPlane">Resetar</button><button id="bFlip">Inverter</button></div>
+        <button id="bCut" class="primary" style="width:100%;margin-top:8px">✂ Cortar</button>
+        <p class="hint">Dica: arraste as setas/arcos do plano na tela, ou dê <b>duplo clique</b> no modelo para levar o plano até aquele ponto. Atalhos: <kbd>W</kbd> mover · <kbd>E</kbd> girar.</p>
+      </div>
+    </div>
+
+    <!-- SMART -->
+    <div class="tool" data-panel="smart">
+      <div class="sec">
+        <h3>Seleção Smart</h3>
+        <label>Modo</label>
+        <div class="seg" id="smartMode"><button data-sm="vale" class="on" title="Para nos vales/dobras. Melhor para personagens e modelos de IA">Vales</button><button data-sm="curv" title="Para em quinas vivas. Melhor para peças mecânicas">Quinas</button><button data-sm="color">Cor</button><button data-sm="part">Peça</button></div>
+        <label><span id="smartAngName">Profundidade do vale</span>: <span id="smartAngLbl">10°</span></label>
+        <input id="smartAng" type="range" min="1" max="120" value="10">
+        <div id="smartModeHint" class="hint" style="margin:2px 0 0"></div>
+        <label style="display:flex;gap:6px;align-items:center;color:var(--txt)"><input id="smartClean" type="checkbox" checked style="width:auto"> Bordas limpas (tira dentes e fecha frestas)</label>
+        <label style="display:flex;gap:6px;align-items:center;color:var(--txt)"><input id="smartBarrier" type="checkbox" style="width:auto"> Usar a placa de corte como barreira</label>
+        <p class="hint">Clique seleciona só a região clicada. <kbd>Shift</kbd>+clique soma (vale também entre peças diferentes), <kbd>Ctrl</kbd>+clique tira. Clique fora do modelo ou <kbd>Esc</kbd> tira toda a seleção. Errou? <kbd>Ctrl</kbd>+<kbd>Z</kbd> ou "Voltar" desfaz só a seleção.</p>
+        <label style="display:flex;gap:6px;align-items:center;color:var(--txt)"><input id="smartBrush" type="checkbox" style="width:auto"> Pincel de seleção (arraste para marcar)</label>
+        <div id="smartBrushBox" style="display:none">
+          <label>Tamanho do pincel: <span id="smartBrushLbl">3 mm</span></label>
+          <input id="smartBrushR" type="range" min="0.5" max="30" step="0.5" value="3">
+          <div class="hint" style="margin:2px 0 0">Arraste para adicionar à seleção, <kbd>Ctrl</kbd>+arrastar apaga. Use onde não há vale (ex.: cintura). Botão direito e roda continuam movendo a vista.</div>
+        </div>
+        <div id="smartInfo" class="hint" style="color:var(--txt)">Nada selecionado</div>
+        <div class="grid2"><button id="bSmartUndo" title="Desfaz a última mudança na seleção (Ctrl+Z)">↶ Voltar</button><button id="bSmartGrow">Expandir</button><button id="bSmartInv">Inverter</button><button id="bSmartClear">Limpar</button></div>
+      </div>
+      <div class="sec">
+        <h3>Ações</h3>
+        <button id="bSmartSplit" class="primary" style="width:100%">✂ Separar seleção como peça</button>
+        <label style="display:flex;gap:6px;align-items:center;color:var(--txt)"><input id="smartCap" type="checkbox" checked style="width:auto"> Fechar os buracos (tampa)</label>
+        <label>Pintar seleção com a cor</label>
+        <div class="pal" data-pal></div>
+        <div data-paltools></div>
+        <button id="bSmartPaint" style="width:100%;margin-top:8px">🖌 Pintar seleção</button>
+        <button id="bDespeckle" style="width:100%;margin-top:6px">✨ Limpar respingos de cor da peça</button>
+        <p class="hint">Corrige pontinhos e dentes de cor nas divisas (por exemplo, numa quina pintada antes).</p>
+        <label>Deletar</label>
+        <button id="bSmartDelete" style="width:100%;border-color:#7a3030">🗑 Deletar seleção</button>
+        <label style="display:flex;gap:6px;align-items:center;color:var(--txt)"><input id="smartCloseHole" type="checkbox" checked style="width:auto"> Fechar o buraco que ficar</label>
+        <p class="hint">Atalho: <kbd>Del</kbd> com algo selecionado no Smart. Dá para desfazer com <kbd>Ctrl</kbd>+<kbd>Z</kbd>.</p>
+      </div>
+    </div>
+
+    <!-- PAINT -->
+    <div class="tool" data-panel="conn">
+      <div class="sec">
+        <h3>Conectores (pino e encaixe)</h3>
+        <p class="hint" style="margin-top:0">Clique na superfície onde as duas peças se encostam. O <b>pino</b> nasce na peça clicada e entra na peça vizinha, onde é aberto o <b>encaixe</b> (furo com folga).<br>Dica: esconda a peça de cima (👁 na lista) e clique na base exatamente onde ela fica — por exemplo, na marca dos pés.</p>
+        <label>Formato</label>
+        <div class="seg" id="cnShape"><button data-v="cyl" class="on">Cilindro</button><button data-v="sq">Quadrado</button><button data-v="hex">Sextavado</button></div>
+        <div class="grid2">
+          <div><label>Diâmetro (mm)</label><input id="cnDia" type="number" min="1" step="0.5" value="4"></div>
+          <div><label>Folga (mm)</label><input id="cnTol" type="number" min="0" step="0.05" value="0.2"></div>
+          <div><label>Entra na vizinha (mm)</label><input id="cnDepth" type="number" min="1" step="0.5" value="5"></div>
+          <div><label>Base na clicada (mm)</label><input id="cnEmbed" type="number" min="0.5" step="0.5" value="3"></div>
+        </div>
+        <label style="display:flex;gap:6px;align-items:center;color:var(--txt)"><input id="cnChamfer" type="checkbox" checked style="width:auto"> Chanfro na ponta do pino (encaixa mais fácil)</label>
+        <label>Direção</label>
+        <div class="seg" id="cnDir"><button data-v="vert" class="on">Vertical</button><button data-v="normal">Normal da superfície</button></div>
+        <label>O pino fica na</label>
+        <div class="seg" id="cnPinOn"><button data-v="clicked" class="on">Peça clicada</button><button data-v="other">Peça vizinha</button></div>
+        <p class="hint">Folga: 0,15–0,25 mm costuma dar encaixe justo em PLA; 0,3 mm ou mais fica solto. Use 2 pinos para a peça não girar.</p>
+      </div>
+      <div class="sec">
+        <h3>Conectores marcados</h3>
+        <div id="cnList" class="hint" style="color:var(--txt)">Nenhum. Clique no modelo para marcar.</div>
+        <div class="grid2" style="margin-top:8px"><button id="bCnUndo">Remover último</button><button id="bCnClear">Limpar todos</button></div>
+        <button id="bCnApply" class="primary" style="width:100%;margin-top:8px">🔩 Criar pinos e encaixes</button>
+      </div>
+    </div>
+    <div class="tool" data-panel="paint">
+      <div class="sec">
+        <h3>Cores / filamentos</h3>
+        <div class="pal" data-pal></div>
+        <div data-paltools></div>
+      </div>
+      <div class="sec">
+        <h3>Pincel</h3>
+        <label>Tamanho: <span id="brushLbl">5 mm</span></label>
+        <input id="brush" type="range" min="0.2" max="60" step="0.1" value="5">
+        <label style="display:flex;gap:6px;align-items:center;color:var(--txt)"><input id="brushPrec" type="checkbox" checked style="width:auto"> Pincel de precisão (borda redonda)</label>
+        <div class="hint" style="margin:2px 0 6px">Ao soltar o mouse, os triângulos da borda do traço são divididos para a cor seguir o círculo do pincel. Ideal para olhos, boca e detalhes pequenos.</div>
+        <label style="display:flex;gap:6px;align-items:center;color:var(--txt)"><input id="brushEdge" type="checkbox" style="width:auto"> Parar em arestas vivas</label>
+        <label>Ângulo da aresta: <span id="brushAngLbl">30°</span></label>
+        <input id="brushAng" type="range" min="1" max="89" value="30">
+        <p class="hint">Arraste sobre a peça para pintar. Segure <kbd>Shift</kbd> para apagar (volta à cor 1).</p>
+        <button data-subdiv style="width:100%">Subdividir malha (mais detalhe)</button>
+      </div>
+    </div>
+
+    <!-- FILL -->
+    <div class="tool" data-panel="fill">
+      <div class="sec">
+        <h3>Cores / filamentos</h3>
+        <div class="pal" data-pal></div>
+        <div data-paltools></div>
+      </div>
+      <div class="sec">
+        <h3>Balde</h3>
+        <label>Modo</label>
+        <select id="fillMode">
+          <option value="vale">Até os vales (personagens / modelos de IA)</option>
+          <option value="angle">Superfície até a aresta</option>
+          <option value="color">Mesma cor conectada</option>
+          <option value="all">Parte conectada inteira</option>
+        </select>
+        <label>Ângulo da aresta: <span id="fillAngLbl">10°</span></label>
+        <input id="fillAng" type="range" min="1" max="89" value="10">
+        <p class="hint">Clique numa face para preencher.</p>
+        <button id="bPaintAll" style="width:100%">Pintar peça selecionada inteira</button>
+        <button data-subdiv style="width:100%;margin-top:6px">Subdividir malha (mais detalhe)</button>
+      </div>
+    </div>
+  </aside>
+
+  <main id="view">
+    <div id="drop"><div class="box">
+      <div style="font-size:16px;font-weight:600;margin-bottom:6px">Arraste um arquivo STL, OBJ ou 3MF</div>
+      <div class="hint">ou use o botão "Abrir modelo" / "Exemplo"</div>
+    </div></div>
+  </main>
+
+  <aside id="right">
+    <div class="sec">
+      <h3>Peças</h3>
+      <div class="parts" id="parts"></div>
+      <p class="hint" id="noParts">Nenhuma peça carregada.</p>
+    </div>
+    <div class="sec">
+      <h3>Exportar</h3>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <button id="e3mf" class="primary">3MF multicolor (Bambu / Orca / Prusa)</button>
+        <button id="eStlSel">STL da peça selecionada</button>
+        <button id="eStlZip">ZIP: um STL por peça</button>
+        <button id="eColorZip">ZIP: um STL por cor</button>
+        <button id="eStlAll">STL único (tudo junto)</button>
+      </div>
+      <p class="hint">No 3MF, a cor 1 da paleta = filamento 1, cor 2 = filamento 2, e assim por diante. O "STL por cor" funciona em qualquer fatiador.</p>
+    </div>
+  </aside>
+
+  <footer><span id="stTris">0 triângulos</span><span id="stSel"></span><span class="sp" style="flex:1"></span><span id="stSave" title="O trabalho é guardado automaticamente neste navegador"></span><span id="stTip"></span></footer>
+</div>
+<div class="modal" id="imp"><div class="box">
+  <h2>Importar modelo</h2>
+  <div class="hint" id="impInfo"></div>
+  <div class="opt">
+    <label><input id="impCmp" type="checkbox" style="width:auto"> Compactar ao importar</label>
+    <label>Manter <span id="impPctLbl">50%</span> dos triângulos → <b id="impEst" style="color:var(--txt)"></b></label>
+    <input id="impPct" type="range" min="5" max="95" value="50">
+    <div class="hint" style="margin:4px 0 0">Modelos acima de ~500 mil triângulos deixam o pincel e o Smart lentos e podem travar o computador.</div>
+  </div>
+  <div class="opt">
+    <label><input id="impScaleOn" type="checkbox" style="width:auto"> Definir o tamanho do modelo</label>
+    <div class="row" style="margin-top:6px"><input id="impSize" type="number" min="1" step="1" value="120"><span style="flex:0;color:var(--mut)">mm</span>
+      <select id="impAxis"><option value="z">de altura</option><option value="max">no maior lado</option></select></div>
+  </div>
+  <div class="opt">
+    <label style="font-weight:600">Área de impressão (mm)</label>
+    <div class="grid3"><input id="impArX" type="number" min="1"><input id="impArY" type="number" min="1"><input id="impArZ" type="number" min="1"></div>
+    <div id="impFit" class="hint" style="margin:8px 0 0"></div>
+  </div>
+  <div class="row" style="margin-top:16px"><button id="impCancel">Cancelar</button><button id="impOk" class="primary">Importar</button></div>
+</div></div>
+<div class="modal" id="rs"><div class="box">
+  <h2>Continuar de onde parou?</h2>
+  <div class="hint" id="rsInfo"></div>
+  <p class="hint">O Cortador guarda o seu trabalho automaticamente neste navegador. Para levar para outro computador ou ter uma cópia, use <b>💾 Salvar projeto</b>.</p>
+  <div class="row" style="margin-top:16px"><button id="rsNew">Começar do zero</button><button id="rsGo" class="primary">Continuar trabalho</button></div>
+</div></div>
+<div id="toast"></div>
+<div id="busy">Processando…</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
+import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
+import { unzipSync } from 'three/addons/libs/fflate.module.js';
+import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
+THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
+THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
+THREE.Mesh.prototype.raycast = acceleratedRaycast;
+
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const V3 = THREE.Vector3;
+
+/* ---------------- state ---------------- */
+const S = {
+  parts: [], selected: null, tool: 'view',
+  palette: JSON.parse(localStorage.getItem('c3d_palette') || 'null') || ['#e8e8e8', '#222222', '#d32f2f', '#1976d2', '#fbc02d', '#388e3c'],
+  cur: 1,
+  gizmo: 'translate', plW: 200, plH: 200,
+  smooth: localStorage.getItem('c3d_smooth') !== '0', sels: new Map(), smartClick: 'set', smartMode: 'vale', smartAngs: { vale: 10, curv: 30 }, wire: false,
+};
+let nextId = 1;
+let palRGB = [];
+const undoStack = [], redoStack = [];
+
+/* ---------------- scene ---------------- */
+const view = $('#view');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.localClippingEnabled = true;
+view.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x14161b);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 20000);
+camera.position.set(180, 160, 220);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.12;
+controls.target.set(0, 20, 0);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x404050, 1.6));
+const dir = new THREE.DirectionalLight(0xffffff, 1.6); dir.position.set(0.5, 1, 0.8);
+camera.add(dir); scene.add(camera);
+// print bed + build volume, sized from the configured area (print X/Y/Z = three X/Z/Y)
+S.area = JSON.parse(localStorage.getItem('c3d_area') || 'null') || { x: 256, y: 256, z: 256 };
+let bedObjs = [];
+const volMat = new THREE.LineBasicMaterial({ color: 0x3a4458, transparent: true, opacity: 0.8 });
+function rebuildBed() {
+  bedObjs.forEach(o => { scene.remove(o); o.geometry.dispose(); });
+  const { x, y, z } = S.area;
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(x, y), new THREE.MeshBasicMaterial({ color: 0x1a1d24 }));
+  plate.rotation.x = -Math.PI / 2; plate.position.y = -0.05;
+  const pts = [];
+  for (let i = -x / 2; i <= x / 2 + 1e-6; i += 10) pts.push(i, 0, -y / 2, i, 0, y / 2);
+  for (let j = -y / 2; j <= y / 2 + 1e-6; j += 10) pts.push(-x / 2, 0, j, x / 2, 0, j);
+  const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  const lines = new THREE.LineSegments(gg, new THREE.LineBasicMaterial({ color: 0x2a2e38 }));
+  const vol = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(x, z, y)), volMat);
+  vol.position.y = z / 2;
+  bedObjs = [plate, lines, vol]; bedObjs.forEach(o => scene.add(o));
+  localStorage.setItem('c3d_area', JSON.stringify(S.area));
+}
+rebuildBed();
+
+// cut plane visual
+const planeGroup = new THREE.Group(); scene.add(planeGroup); planeGroup.visible = false;
+const planeMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }));
+const planeEdge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1)), new THREE.LineBasicMaterial({ color: 0xff7a1a }));
+const planeArrow = new THREE.ArrowHelper(new V3(0, 0, 1), new V3(), 1, 0xff7a1a);
+planeGroup.add(planeMesh, planeEdge, planeArrow);
+const clipPlane = new THREE.Plane();
+// on-screen handles for the plate
+const tc = new TransformControls(camera, renderer.domElement);
+tc.setSpace('local'); tc.setSize(0.9);
+const tcHelper = tc.getHelper(); scene.add(tcHelper);
+tc.addEventListener('dragging-changed', e => { controls.enabled = !e.value; });
+tc.addEventListener('objectChange', () => updatePlane());
+
+// brush cursor
+const ring = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
+ring.renderOrder = 10; ring.visible = false; scene.add(ring);
+
+function resize() {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(view); resize();
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+
+/* ---------------- helpers ---------------- */
+function toast(msg, ms = 2200) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), ms); }
+async function busy(fn, msg = 'Processando…') {
+  const b = $('#busy'); b.textContent = msg; b.classList.add('show');
+  await new Promise(r => setTimeout(r, 30));
+  try { return await fn(); } catch (e) { console.error(e); toast('Erro: ' + e.message, 4000); } finally { b.classList.remove('show'); }
+}
+function updatePalRGB() { palRGB = S.palette.map(h => new THREE.Color(h)); localStorage.setItem('c3d_palette', JSON.stringify(S.palette)); markDirty(); }
+/* ---------------- project save: autosave in IndexedDB + .c3d file ---------------- */
+let idbP = null;
+function idb() {
+  return idbP ??= new Promise((res, rej) => {
+    const r = indexedDB.open('cortador3d', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => res(r.result); r.onerror = () => { idbP = null; rej(r.error); };
+  });
+}
+async function idbDo(mode, fn) {
+  const db = await idb();
+  return new Promise((res, rej) => { const tx = db.transaction('kv', mode); const r = fn(tx.objectStore('kv')); tx.oncomplete = () => res(r && r.result); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); });
+}
+const SAVE = { ready: false, dirty: false, timer: 0, busy: false };
+function setSaveState(t) { const el = document.getElementById('stSave'); if (el) el.textContent = t; }
+function markDirty() {
+  if (!SAVE.ready) return;
+  SAVE.dirty = true; setSaveState('● alterações ainda não salvas');
+  clearTimeout(SAVE.timer); SAVE.timer = setTimeout(autosave, 2500);
+}
+function projectData() {
+  return {
+    v: 1, t: Date.now(), palette: S.palette.slice(), area: { ...S.area }, nextId,
+    parts: S.parts.map(p => ({ id: p.id, name: p.name, visible: p.visible, pos: posOf(p), mat: p.mat, vid: p.geom.userData.vid || null })),
+  };
+}
+async function autosave() {
+  if (painting || down || SAVE.busy) { clearTimeout(SAVE.timer); SAVE.timer = setTimeout(autosave, 1500); return; }
+  if (!SAVE.dirty) return;
+  SAVE.dirty = false; SAVE.busy = true;
+  try {
+    if (S.parts.length) await idbDo('readwrite', st => st.put(projectData(), 'project'));
+    else await idbDo('readwrite', st => st.delete('project'));
+    setSaveState('💾 Salvo às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }));
+  } catch (e) { console.warn(e); SAVE.dirty = true; setSaveState('⚠ não foi possível salvar no navegador: use "Salvar projeto"'); }
+  finally { SAVE.busy = false; }
+}
+function loadProject(d) {
+  S.parts.forEach(removePartMesh); S.parts = []; S.sels.clear(); S.selected = null;
+  undoStack.length = 0; redoStack.length = 0; selHist.length = 0;
+  if (Array.isArray(d.palette) && d.palette.length) { S.palette = d.palette.slice(); S.cur = Math.min(S.cur, S.palette.length - 1); }
+  if (d.area) { S.area = { ...d.area }; rebuildBed(); syncAreaInputs(); }
+  for (const q of d.parts) {
+    const np = newPart(q.pos, q.mat, q.name, q.id, q.vid || undefined);
+    np.visible = q.visible !== false; np.mesh.visible = np.visible; S.parts.push(np);
+  }
+  nextId = Math.max(d.nextId || 1, ...S.parts.map(p => p.id + 1));
+  updatePalRGB(); renderPalette(); updateUI(); frameAll(); resetPlane(); smartInfo();
+}
+// .c3d = gzip( "C3D1" + u32 header length + JSON header + raw buffers )
+async function saveProjectFile() {
+  if (!S.parts.length) return toast('Nada para salvar');
+  await busy(async () => {
+    const d = projectData(), bufs = [], parts = [];
+    let off = 0; const add = a => { if (!a) return null; const b = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); bufs.push(b); const r = [off, a.length]; off += b.byteLength; return r; };
+    for (const q of d.parts) parts.push({ id: q.id, name: q.name, visible: q.visible, pos: add(q.pos), mat: add(q.mat), vid: add(q.vid) });
+    const head = new TextEncoder().encode(JSON.stringify({ ...d, parts }));
+    const pre = new Uint8Array(8); pre.set([67, 51, 68, 49]); new DataView(pre.buffer).setUint32(4, head.length, true);
+    const blob = new Blob([pre, head, ...bufs]);
+    const gz = await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).blob();
+    const name = (S.parts[0].name.replace(/[^\w\-]+/g, '_') || 'projeto') + '.c3d';
+    download(gz, name); toast('Projeto salvo: ' + name + ' (' + (gz.size / 1048576).toFixed(1) + ' MB)', 3500);
+  }, 'Salvando projeto…');
+}
+async function openProjectFile(file) {
+  await busy(async () => {
+    const raw = new Uint8Array(await new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    if (raw[0] !== 67 || raw[1] !== 51 || raw[2] !== 68) throw new Error('arquivo de projeto inválido');
+    const hl = new DataView(raw.buffer).getUint32(4, true), head = JSON.parse(new TextDecoder().decode(raw.subarray(8, 8 + hl)));
+    const base = 8 + hl, take = (r, T) => r ? new T(raw.buffer.slice(base + r[0], base + r[0] + r[1] * T.BYTES_PER_ELEMENT)) : null;
+    head.parts = head.parts.map(q => ({ ...q, pos: take(q.pos, Float32Array), mat: take(q.mat, Uint8Array), vid: take(q.vid, Int32Array) }));
+    loadProject(head); markDirty();
+    toast('Projeto aberto: ' + file.name, 3000);
+  }, 'Abrindo projeto…');
+}
+async function offerRestore() {
+  let d = null;
+  try { d = await idbDo('readonly', st => st.get('project')); } catch (e) { console.warn(e); }
+  if (!d || !d.parts || !d.parts.length) { SAVE.ready = true; return; }
+  const tris = d.parts.reduce((a, q) => a + q.mat.length, 0);
+  $('#rsInfo').innerHTML = `Último salvamento: <b style="color:var(--txt)">${new Date(d.t).toLocaleString('pt-BR')}</b><br>${d.parts.length} peça(s): ${d.parts.slice(0, 6).map(q => esc(q.name)).join(', ')}${d.parts.length > 6 ? '…' : ''}<br>${tris.toLocaleString()} triângulos`;
+  $('#rs').classList.add('show');
+  const done = () => { $('#rs').classList.remove('show'); SAVE.ready = true; };
+  $('#rsGo').onclick = () => { done(); busy(() => { loadProject(d); d = null; setSaveState('💾 Trabalho anterior restaurado'); }, 'Restaurando…'); };
+  $('#rsNew').onclick = () => { done(); d = null; setSaveState('O trabalho salvo será substituído quando você fizer alguma alteração'); };
+}
+addEventListener('beforeunload', e => { if (SAVE.dirty) { autosave(); e.preventDefault(); e.returnValue = ''; } });
+updatePalRGB();
+
+/* ---------------- parts ---------------- */
+// per-corner normals: averaged across welded vertices (smooth look) except across creases sharper than 40 deg
+const COS_CREASE = Math.cos(40 * Math.PI / 180);
+function applyNormals(g) {
+  const pos = g.attributes.position.array, F = pos.length / 9;
+  let nrm = g.attributes.normal ? g.attributes.normal.array : new Float32Array(pos.length);
+  if (nrm.length !== pos.length) nrm = new Float32Array(pos.length);
+  const fn = new Float32Array(F * 3);
+  for (let f = 0; f < F; f++) {
+    const o = 9 * f, ux = pos[o + 3] - pos[o], uy = pos[o + 4] - pos[o + 1], uz = pos[o + 5] - pos[o + 2];
+    const vx = pos[o + 6] - pos[o], vy = pos[o + 7] - pos[o + 1], vz = pos[o + 8] - pos[o + 2];
+    fn[3 * f] = uy * vz - uz * vy; fn[3 * f + 1] = uz * vx - ux * vz; fn[3 * f + 2] = ux * vy - uy * vx; // area-weighted
+  }
+  if (!S.smooth) {
+    for (let f = 0; f < F; f++) { let x = fn[3 * f], y = fn[3 * f + 1], z = fn[3 * f + 2]; const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l; for (let k = 0; k < 3; k++) { nrm[9 * f + 3 * k] = x; nrm[9 * f + 3 * k + 1] = y; nrm[9 * f + 3 * k + 2] = z; } }
+  } else {
+    const vid = g.userData.vid || (g.userData.vid = weldPositions(pos)), acc = new Float32Array(maxPlus1(vid) * 3);
+    for (let i = 0; i < F * 3; i++) { const f = (i / 3) | 0, v = vid[i]; acc[3 * v] += fn[3 * f]; acc[3 * v + 1] += fn[3 * f + 1]; acc[3 * v + 2] += fn[3 * f + 2]; }
+    for (let i = 0; i < F * 3; i++) {
+      const f = (i / 3) | 0, v = vid[i];
+      let fx = fn[3 * f], fy = fn[3 * f + 1], fz = fn[3 * f + 2]; const fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
+      let ax = acc[3 * v], ay = acc[3 * v + 1], az = acc[3 * v + 2]; const al = Math.hypot(ax, ay, az) || 1; ax /= al; ay /= al; az /= al;
+      if (ax * fx + ay * fy + az * fz < COS_CREASE) { ax = fx; ay = fy; az = fz; }
+      nrm[3 * i] = ax; nrm[3 * i + 1] = ay; nrm[3 * i + 2] = az;
+    }
+  }
+  if (g.attributes.normal && g.attributes.normal.array === nrm) g.attributes.normal.needsUpdate = true;
+  else g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+}
+function buildGeom(pos, vid, bounds) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  if (vid) g.userData.vid = vid;
+  if (bounds && bounds.normals) g.setAttribute('normal', new THREE.BufferAttribute(bounds.normals, 3)); else applyNormals(g);
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(pos.length), 3));
+  if (bounds) { g.boundingBox = bounds.box.clone(); g.boundingSphere = bounds.sphere.clone(); } // shape unchanged (e.g. only subdivided)
+  else { g.computeBoundingBox(); g.computeBoundingSphere(); }
+  g.computeBoundsTree();
+  return g;
+}
+function wrapPart(o) {
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0, side: THREE.DoubleSide, wireframe: S.wire });
+  const mesh = new THREE.Mesh(o.geom, mat);
+  mesh.userData.part = o; o.mesh = mesh; mesh.visible = o.visible;
+  scene.add(mesh); refreshColors(o);
+  return o;
+}
+function newPart(pos, mat, name, id, vid, bounds) {
+  const geom = buildGeom(pos, vid, bounds);
+  return wrapPart({ id: id ?? nextId++, name, geom, mat, visible: true });
+}
+// frees GPU buffers; three re-uploads them if an undo brings the geometry back
+function removePartMesh(p) { scene.remove(p.mesh); p.mesh.material.dispose(); p.geom.dispose(); }
+function posOf(p) { return p.geom.attributes.position.array; }
+function refreshColors(p, faces) {
+  const attr = p.geom.attributes.color, col = attr.array, mat = p.mat;
+  const sel = S.sels.get(p.geom) || null;
+  const w = f => {
+    let c = palRGB[mat[f]] || palRGB[0], r = c.r, g = c.g, b = c.b;
+    if (sel && sel[f]) { r = r * 0.35 + 0.0; g = g * 0.35 + 0.45; b = b * 0.35 + 0.65; } // cyan tint
+    const o = f * 9; for (let k = 0; k < 9; k += 3) { col[o + k] = r; col[o + k + 1] = g; col[o + k + 2] = b; }
+  };
+  if (faces) for (const f of faces) w(f); else for (let f = 0; f < mat.length; f++) w(f);
+  attr.needsUpdate = true;
+}
+function refreshAll() { S.parts.forEach(p => refreshColors(p)); }
+function selPart() { return S.parts.find(p => p.id === S.selected) || null; }
+
+/* ---------------- history ---------------- */
+function snapshot() { return { sel: S.selected, parts: S.parts.map(p => ({ id: p.id, name: p.name, geom: p.geom, mat: p.mat.slice(), visible: p.visible })) }; }
+const HISTORY_TRI_BUDGET = 5e6; // triangles kept alive by undo, beyond the current scene
+function pushHistory() {
+  lastHistT = performance.now();
+  undoStack.push(snapshot()); if (undoStack.length > 40) undoStack.shift(); redoStack.length = 0;
+  // drop the oldest steps while old geometries hold too much memory
+  const live = new Set(S.parts.map(p => p.geom));
+  const weight = () => { const seen = new Set(); let t = 0; for (const s of undoStack) for (const q of s.parts) if (!live.has(q.geom) && !seen.has(q.geom)) { seen.add(q.geom); t += q.mat.length; } return t; };
+  while (undoStack.length > 1 && weight() > HISTORY_TRI_BUDGET) undoStack.shift();
+  updateUI();
+}
+function restore(snap) {
+  const old = new Map(S.parts.map(p => [p.id, p]));
+  S.parts = snap.parts.map(s => {
+    const p = old.get(s.id);
+    if (p && p.geom === s.geom) { old.delete(s.id); p.mat = s.mat.slice(); p.name = s.name; p.visible = s.visible; p.mesh.visible = s.visible; refreshColors(p); return p; }
+    return wrapPart({ id: s.id, name: s.name, geom: s.geom, mat: s.mat.slice(), visible: s.visible });
+  });
+  old.forEach(removePartMesh);
+  S.selected = S.parts.some(p => p.id === snap.sel) ? snap.sel : null;
+  updateUI(); updatePlane();
+}
+function undo() { if (!undoStack.length) return; redoStack.push(snapshot()); restore(undoStack.pop()); }
+function redo() { if (!redoStack.length) return; undoStack.push(snapshot()); restore(redoStack.pop()); }
+
+/* ---------------- loading ---------------- */
+function geomToPositions(g, matrix) {
+  g = g.clone(); if (matrix) g.applyMatrix4(matrix);
+  if (g.index) g = g.toNonIndexed();
+  return new Float32Array(g.attributes.position.array);
+}
+function zUpToYUp(pos) { for (let i = 0; i < pos.length; i += 3) { const y = pos[i + 1], z = pos[i + 2]; pos[i + 1] = z; pos[i + 2] = -y; } return pos; }
+function concatF32(list) { const n = list.reduce((a, b) => a + b.length, 0); const out = new Float32Array(n); let o = 0; for (const a of list) { out.set(a, o); o += a.length; } return out; }
+
+async function loadFiles(files) {
+  const proj = files.find(f => /\.c3d$/i.test(f.name));
+  if (proj) return openProjectFile(proj);
+  const added = await readFiles(files);
+  if (!added || !added.length) return;
+  const opt = await importDialog(added, files);
+  if (!opt) return;
+  await busy(async () => {
+    if (opt.ratio) for (const a of added) {
+      const r = await compactArrays(a.pos, a.mat || new Uint8Array(a.pos.length / 9), a.vid || weldPositions(a.pos), opt.ratio);
+      a.pos = r.pos; a.mat = r.mat; a.vid = r.vid;
+    }
+    if (opt.k !== 1) for (const a of added) for (let i = 0; i < a.pos.length; i++) a.pos[i] *= opt.k; // placeNew re-centres
+    pushHistory();
+    placeNew(added);
+  }, opt.ratio ? 'Compactando e preparando…' : 'Preparando modelo…');
+}
+// import options: compaction, final model size, print area
+const IMP = JSON.parse(localStorage.getItem('c3d_import') || 'null') || { scaleOn: false, size: 120, axis: 'z' };
+function importDialog(added, files) {
+  return new Promise(resolve => {
+    const tris = added.reduce((a, x) => a + x.pos.length / 9, 0);
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (const a of added) { const b = bboxOfPos(a.pos); x0 = Math.min(x0, b.min.x); y0 = Math.min(y0, b.min.y); z0 = Math.min(z0, b.min.z); x1 = Math.max(x1, b.max.x); y1 = Math.max(y1, b.max.y); z1 = Math.max(z1, b.max.z); }
+    const dims = { x: x1 - x0, y: z1 - z0, z: y1 - y0 };
+    const name = files.length === 1 ? files[0].name : files.length + ' arquivos';
+    $('#impInfo').innerHTML = `<b style="color:var(--txt)">${esc(name)}</b> · ${added.length} parte(s) · ${tris.toLocaleString()} triângulos<br>Tamanho original: ${fmtDims(dims)}`;
+    const heavy = tris > 400000;
+    $('#impCmp').checked = heavy;
+    $('#impPct').value = heavy ? Math.max(5, Math.min(95, Math.round(500000 / tris * 100))) : 50;
+    $('#impScaleOn').checked = IMP.scaleOn; $('#impSize').value = IMP.size; $('#impAxis').value = IMP.axis;
+    $('#impArX').value = S.area.x; $('#impArY').value = S.area.y; $('#impArZ').value = S.area.z;
+    const kOf = () => $('#impScaleOn').checked ? sizeFactor(dims, +$('#impSize').value || 1, $('#impAxis').value) : 1;
+    const upd = () => {
+      const pct = +$('#impPct').value; $('#impPctLbl').textContent = pct + '%';
+      $('#impEst').textContent = '~' + Math.round(tris * ($('#impCmp').checked ? pct / 100 : 1)).toLocaleString() + ' triângulos';
+      $('#impPct').disabled = !$('#impCmp').checked; $('#impSize').disabled = $('#impAxis').disabled = !$('#impScaleOn').checked;
+      const k = kOf(), d = { x: dims.x * k, y: dims.y * k, z: dims.z * k };
+      const area = { x: +$('#impArX').value || 1, y: +$('#impArY').value || 1, z: +$('#impArZ').value || 1 };
+      const ok = d.x <= area.x && d.y <= area.y && d.z <= area.z;
+      $('#impFit').innerHTML = `Modelo final: ${fmtDims(d)}${k !== 1 ? ` (escala ${(k * 100).toFixed(1)}%)` : ''}<br>` +
+        (ok ? `<span class="fit-ok">✓ Cabe na área inteiro</span>` : `<span class="fit-bad">⚠ Não cabe inteiro na área — dá para cortar em partes depois</span>`);
+    };
+    ['#impCmp', '#impPct', '#impScaleOn', '#impSize', '#impAxis', '#impArX', '#impArY', '#impArZ'].forEach(s => $(s).oninput = $(s).onchange = upd);
+    upd();
+    const close = v => { $('#imp').classList.remove('show'); document.removeEventListener('keydown', key, true); resolve(v); };
+    const key = e => { if (e.key === 'Escape') { e.stopPropagation(); close(null); } if (e.key === 'Enter') { e.stopPropagation(); $('#impOk').click(); } };
+    document.addEventListener('keydown', key, true);
+    $('#impCancel').onclick = () => close(null);
+    $('#impOk').onclick = () => {
+      Object.assign(IMP, { scaleOn: $('#impScaleOn').checked, size: +$('#impSize').value || 120, axis: $('#impAxis').value });
+      localStorage.setItem('c3d_import', JSON.stringify(IMP));
+      S.area = { x: +$('#impArX').value || 256, y: +$('#impArY').value || 256, z: +$('#impArZ').value || 256 };
+      rebuildBed(); syncAreaInputs();
+      close({ ratio: $('#impCmp').checked ? +$('#impPct').value / 100 : 0, k: kOf() });
+    };
+    $('#imp').classList.add('show');
+  });
+}
+async function readFiles(files) {
+  return busy(async () => {
+    const added = [];
+    for (const file of files) {
+      const ext = file.name.split('.').pop().toLowerCase();
+      const base = file.name.replace(/\.[^.]+$/, '');
+      const buf = await file.arrayBuffer();
+      if (ext === 'stl') {
+        const g = new STLLoader().parse(buf);
+        added.push({ pos: zUpToYUp(geomToPositions(g)), name: base });
+      } else if (ext === 'obj') {
+        const grp = new OBJLoader().parse(new TextDecoder().decode(buf)); grp.updateMatrixWorld(true);
+        const arr = []; grp.traverse(m => { if (m.isMesh) arr.push(geomToPositions(m.geometry, m.matrixWorld)); });
+        if (arr.length) added.push({ pos: concatF32(arr), name: base });
+      } else if (ext === '3mf') {
+        added.push(...parse3MF(buf, base));
+      } else toast('Formato não suportado: ' + ext);
+    }
+    return added;
+  }, 'Lendo arquivo…');
+}
+/* --- 3MF reader: follows Bambu/Prusa production-extension paths, applies transforms, reads paint --- */
+function parseAttrs(s) { const o = {}; const re = /([\w:]+)\s*=\s*"([^"]*)"/g; let m; while ((m = re.exec(s))) o[m[1]] = m[2]; return o; }
+function m3mf(t) {
+  const m = new THREE.Matrix4(); if (!t) return m;
+  const v = t.trim().split(/\s+/).map(Number); if (v.length !== 12) return m;
+  // 3MF uses row vectors: p' = p * M  (rows: m00 m01 m02 / m10 m11 m12 / m20 m21 m22 / tx ty tz)
+  m.set(v[0], v[3], v[6], v[9], v[1], v[4], v[7], v[10], v[2], v[5], v[8], v[11], 0, 0, 0, 1);
+  return m;
+}
+function decodePaint(code) {
+  if (!code) return 0;
+  if (code === '4') return 1; if (code === '8') return 2;
+  if (code.length === 2 && (code[1] === 'C' || code[1] === 'c')) return parseInt(code[0], 16) + 3;
+  // subdivided triangle: walk the tree, keep the most frequent painted state
+  const nib = []; for (let i = code.length - 1; i >= 0; i--) nib.push(parseInt(code[i], 16) || 0);
+  let p = 0; const cnt = {};
+  const node = depth => {
+    if (p >= nib.length || depth > 30) return;
+    const c = nib[p++], split = c & 3;
+    if (split === 0) { let st = c >> 2; if (st === 3) st = (p < nib.length ? nib[p++] : 0) + 3; cnt[st] = (cnt[st] || 0) + 1; }
+    else for (let i = 0; i <= split; i++) node(depth + 1);
+  };
+  node(0);
+  let best = 0, bc = 0; for (const k in cnt) if (+k > 0 && cnt[k] > bc) { bc = cnt[k]; best = +k; }
+  return best;
+}
+function parse3MF(buf, base) {
+  const files = unzipSync(new Uint8Array(buf), { filter: f => /\.model$/i.test(f.name) || /(model_settings|project_settings)\.config$/i.test(f.name) });
+  const dec = new TextDecoder(), docs = {};
+  for (const k in files) docs['/' + k.replace(/^\/+/, '')] = dec.decode(files[k]);
+  const norm = p => '/' + p.replace(/^\/+/, '');
+  const rootPath = Object.keys(docs).find(k => /^\/3D\/3dmodel\.model$/i.test(k)) || Object.keys(docs).find(k => /\.model$/i.test(k));
+  if (!rootPath) throw new Error('3MF sem modelo');
+  const cache = {};
+  function parseDoc(path) {
+    if (cache[path]) return cache[path];
+    const txt = docs[path]; if (txt == null) throw new Error('Arquivo interno ausente: ' + path);
+    const objs = new Map(); let pos = 0;
+    while (true) {
+      const s = txt.indexOf('<object', pos); if (s < 0) break;
+      const he = txt.indexOf('>', s); const e = txt.indexOf('</object>', he); if (e < 0) break;
+      const at = parseAttrs(txt.slice(s + 7, he)); const o = { name: at.name };
+      const ms = txt.indexOf('<mesh', he);
+      if (ms >= 0 && ms < e) {
+        // vertices
+        const vs = [];
+        const vRe = /<vertex\s+x="([^"]*)"\s+y="([^"]*)"\s+z="([^"]*)"/g; vRe.lastIndex = ms; let m;
+        const vEnd = txt.indexOf('</vertices>', ms);
+        while ((m = vRe.exec(txt)) && m.index < vEnd) vs.push(+m[1], +m[2], +m[3]);
+        if (!vs.length) { const g = /<vertex\b([^>]*)>/g; g.lastIndex = ms; while ((m = g.exec(txt)) && m.index < vEnd) { const a = parseAttrs(m[1]); vs.push(+a.x, +a.y, +a.z); } }
+        // triangles
+        const ti = [], tp = [];
+        const tRe = /<triangle\b([^>]*)>/g; tRe.lastIndex = vEnd; const tEnd = txt.indexOf('</triangles>', vEnd);
+        const fast = /v1="(\d+)"\s+v2="(\d+)"\s+v3="(\d+)"/;
+        while ((m = tRe.exec(txt)) && m.index < tEnd) {
+          const a = m[1]; const f = fast.exec(a);
+          if (f) ti.push(+f[1], +f[2], +f[3]); else { const q = parseAttrs(a); ti.push(+q.v1, +q.v2, +q.v3); }
+          let pc = 0;
+          if (a.length > 40) { const pm = /(?:paint_color|slic3rpe:mmu_segmentation)="([^"]*)"/.exec(a); if (pm) pc = decodePaint(pm[1]); }
+          tp.push(pc);
+        }
+        o.mesh = { v: Float64Array.from(vs), t: Uint32Array.from(ti), paint: Uint8Array.from(tp) };
+      } else {
+        o.comps = [];
+        const cRe = /<component\b([^>]*)>/g; cRe.lastIndex = he; let m;
+        while ((m = cRe.exec(txt)) && m.index < e) { const a = parseAttrs(m[1]); o.comps.push({ id: a.objectid, path: a['p:path'] ? norm(a['p:path']) : path, M: m3mf(a.transform) }); }
+      }
+      objs.set(at.id, o); pos = e + 9;
+    }
+    const items = [];
+    const bs = txt.indexOf('<build');
+    if (bs >= 0) { const iRe = /<item\b([^>]*)>/g; iRe.lastIndex = bs; let m; while ((m = iRe.exec(txt))) { const a = parseAttrs(m[1]); items.push({ id: a.objectid, M: m3mf(a.transform), path: a['p:path'] ? norm(a['p:path']) : path }); } }
+    return (cache[path] = { objs, items });
+  }
+  const leaves = [];
+  const emit = (path, id, M, name, depth = 0) => {
+    if (depth > 16) return;
+    const o = parseDoc(path).objs.get(id); if (!o) return;
+    if (o.mesh) leaves.push({ mesh: o.mesh, M, name: o.name || name });
+    else for (const c of o.comps) emit(c.path, c.id, M.clone().multiply(c.M), o.name || name, depth + 1);
+  };
+  const root = parseDoc(rootPath);
+  const items = root.items.length ? root.items : [...root.objs.keys()].map(id => ({ id, M: new THREE.Matrix4(), path: rootPath }));
+  for (const it of items) emit(it.path, it.id, it.M, base);
+  if (!leaves.length) throw new Error('Nenhuma malha encontrada no 3MF');
+
+  // part names from Bambu/Prusa config
+  const cfg = Object.keys(docs).find(k => /model_settings\.config$/i.test(k));
+  let names = [];
+  if (cfg) names = [...docs[cfg].matchAll(/<part\b[^>]*>\s*<metadata key="name" value="([^"]*)"/g)].map(m => m[1]);
+  if (names.length !== leaves.length) names = [];
+
+  // filament colours, used when the file carries painting
+  let maxPaint = 0;
+  const out = leaves.map((L, li) => {
+    const { v, t, paint } = L.mesh, F = t.length / 3, pos = new Float32Array(F * 9), mat = new Uint8Array(F), vid = new Int32Array(F * 3);
+    const e = L.M.elements, flip = L.M.determinant() < 0;
+    const tv = new Float32Array(v.length);
+    for (let i = 0; i < v.length; i += 3) {
+      const x = v[i], y = v[i + 1], z = v[i + 2];
+      const X = e[0] * x + e[4] * y + e[8] * z + e[12], Y = e[1] * x + e[5] * y + e[9] * z + e[13], Z = e[2] * x + e[6] * y + e[10] * z + e[14];
+      tv[i] = X; tv[i + 1] = Z; tv[i + 2] = -Y; // Z-up -> Y-up
+    }
+    for (let f = 0; f < F; f++) {
+      const a = t[3 * f], b = flip ? t[3 * f + 2] : t[3 * f + 1], c = flip ? t[3 * f + 1] : t[3 * f + 2];
+      vid[3 * f] = a; vid[3 * f + 1] = b; vid[3 * f + 2] = c;
+      pos.set(tv.subarray(3 * a, 3 * a + 3), 9 * f); pos.set(tv.subarray(3 * b, 3 * b + 3), 9 * f + 3); pos.set(tv.subarray(3 * c, 3 * c + 3), 9 * f + 6);
+      const st = paint[f]; if (st) { mat[f] = st - 1; if (st > maxPaint) maxPaint = st; }
+    }
+    return { pos, mat, vid, name: names[li] || (leaves.length > 1 ? `${base} ${li + 1}` : base) };
+  });
+  if (maxPaint) {
+    const ps = Object.keys(docs).find(k => /project_settings\.config$/i.test(k));
+    let cols = null; try { cols = JSON.parse(docs[ps]).filament_colour; } catch { }
+    if (Array.isArray(cols) && cols.length) { S.palette = cols.slice(0, 16).map(c => c.slice(0, 7).toLowerCase()); }
+    while (S.palette.length < Math.min(16, maxPaint)) S.palette.push('#' + Math.floor(Math.random() * 0xffffff).toString(16).padStart(6, '0'));
+    updatePalRGB(); renderPalette();
+  }
+  return out;
+}
+
+function placeNew(added) {
+  // center group on bed
+  const box = new THREE.Box3();
+  for (const a of added) box.union(bboxOfPos(a.pos));
+  const cx = (box.min.x + box.max.x) / 2, cz = (box.min.z + box.max.z) / 2, my = box.min.y;
+  let first = null;
+  for (const a of added) {
+    for (let i = 0; i < a.pos.length; i += 3) { a.pos[i] -= cx; a.pos[i + 1] -= my; a.pos[i + 2] -= cz; }
+    const p = newPart(a.pos, a.mat || new Uint8Array(a.pos.length / 9), a.name, undefined, a.vid);
+    S.parts.push(p); first ??= p;
+  }
+  S.selected = added.length === 1 ? first.id : null;
+  if (S.parts.length > added.length) arrange(); // avoid overlap with existing parts
+  updateUI(); frameAll(); resetPlane();
+  const tris = added.reduce((a, x) => a + x.pos.length / 9, 0);
+  if (tris > 800000) {
+    $('#cmpPct').value = Math.max(5, Math.min(95, Math.round(600000 / tris * 100))); updateCompactInfo();
+    setTool('view');
+    toast(`Modelo pesado (${tris.toLocaleString()} triângulos). Use o Compactador para deixar mais leve.`, 6000);
+  }
+}
+function loadSample() {
+  pushHistory();
+  const g = new THREE.TorusKnotGeometry(28, 9, 220, 32);
+  const pos = geomToPositions(g);
+  placeNew([{ pos, name: 'Exemplo' }]);
+}
+
+/* ---------------- picking ---------------- */
+const ray = new THREE.Raycaster(); ray.firstHitOnly = true;
+const ndc = new THREE.Vector2();
+function pick(e) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const meshes = S.parts.filter(p => p.visible).map(p => p.mesh);
+  const hits = ray.intersectObjects(meshes, false);
+  for (const h of hits) {
+    if (S.tool === 'cut' && $('#cutPreview').checked && clipPlane.distanceToPoint(h.point) < 0) continue;
+    const p = h.object.userData.part;
+    const n = h.face.normal.clone();
+    if (n.dot(ray.ray.direction) > 0) n.negate();
+    return { part: p, face: Math.floor(h.face.a / 3), point: h.point, normal: n };
+  }
+  return null;
+}
+
+/* ---------------- adjacency ---------------- */
+// weld identical positions with an open-addressing hash on the float bits -> per-corner vertex ids
+function weldPositions(pos) {
+  const N = pos.length / 3, bits = new Uint32Array(pos.buffer, pos.byteOffset, pos.length);
+  let size = 1; while (size < N * 2) size <<= 1; const mask = size - 1;
+  const table = new Int32Array(size).fill(-1), vid = new Int32Array(N); let n = 0;
+  for (let i = 0; i < N; i++) {
+    let a = bits[3 * i], b = bits[3 * i + 1], c = bits[3 * i + 2];
+    if (a === 0x80000000) a = 0; if (b === 0x80000000) b = 0; if (c === 0x80000000) c = 0;
+    let h = (Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791)) & mask;
+    while (true) {
+      const j = table[h];
+      if (j < 0) { table[h] = i; vid[i] = n++; break; }
+      let ja = bits[3 * j], jb = bits[3 * j + 1], jc = bits[3 * j + 2];
+      if (ja === 0x80000000) ja = 0; if (jb === 0x80000000) jb = 0; if (jc === 0x80000000) jc = 0;
+      if (ja === a && jb === b && jc === c) { vid[i] = vid[j]; break; }
+      h = (h + 1) & mask;
+    }
+  }
+  return vid;
+}
+const maxPlus1 = a => { let n = 0; for (let i = 0; i < a.length; i++) if (a[i] >= n) n = a[i] + 1; return n; };
+function getAdj(geom) {
+  if (geom.userData.adj) return geom.userData.adj;
+  const pos = geom.attributes.position.array, F = pos.length / 9;
+  const vid = geom.userData.vid || weldPositions(pos), n = maxPlus1(vid);
+  const nb = new Int32Array(F * 3).fill(-1), emap = new Map();
+  for (let f = 0; f < F; f++) for (let e = 0; e < 3; e++) {
+    const a = vid[3 * f + e], b = vid[3 * f + (e + 1) % 3]; if (a === b) continue;
+    const key = a < b ? a * n + b : b * n + a;
+    const o = emap.get(key);
+    if (o === undefined) emap.set(key, f * 3 + e);
+    else if (o >= 0) { const of = (o / 3) | 0; nb[3 * f + e] = of; nb[o] = f; emap.set(key, -1); }
+  }
+  const fn = new Float32Array(F * 3), cen = new Float32Array(F * 3), a = new V3(), b = new V3(), c = new V3();
+  for (let f = 0; f < F; f++) {
+    a.fromArray(pos, 9 * f); b.fromArray(pos, 9 * f + 3); c.fromArray(pos, 9 * f + 6);
+    cen[3 * f] = (a.x + b.x + c.x) / 3; cen[3 * f + 1] = (a.y + b.y + c.y) / 3; cen[3 * f + 2] = (a.z + b.z + c.z) / 3;
+    b.sub(a); c.sub(a); b.cross(c).normalize(); fn[3 * f] = b.x; fn[3 * f + 1] = b.y; fn[3 * f + 2] = b.z;
+  }
+  return (geom.userData.adj = { nb, fn, cen, F, vid, nV: n, stamp: new Uint32Array(F), gen: 0 });
+}
+function bfs(geom, f0, accept) {
+  const A = getAdj(geom); const g = ++A.gen; const out = [f0]; A.stamp[f0] = g;
+  for (let i = 0; i < out.length; i++) {
+    const f = out[i];
+    for (let e = 0; e < 3; e++) {
+      const h = A.nb[3 * f + e];
+      if (h < 0 || A.stamp[h] === g) continue;
+      A.stamp[h] = g;
+      if (accept(f, h, A)) out.push(h);
+    }
+  }
+  return out;
+}
+const dotN = (A, f, h) => A.fn[3 * f] * A.fn[3 * h] + A.fn[3 * f + 1] * A.fn[3 * h + 1] + A.fn[3 * f + 2] * A.fn[3 * h + 2];
+// true when the surface folds inwards (a valley) between neighbouring faces f and h
+const concave = (A, f, h) => (A.cen[3 * h] - A.cen[3 * f]) * A.fn[3 * f] + (A.cen[3 * h + 1] - A.cen[3 * f + 1]) * A.fn[3 * f + 1] + (A.cen[3 * h + 2] - A.cen[3 * f + 2]) * A.fn[3 * f + 2] > 0;
+// "valley" growth for smooth organic meshes: stops at inward folds sharper than the given angle and
+// crosses outward (convex) curvature up to 60 deg, so a cap dome or a cheek is taken whole
+const COS_CONVEX = Math.cos(60 * Math.PI / 180);
+const valleyOk = cosV => (f, h, A) => dotN(A, f, h) >= (concave(A, f, h) ? cosV : COS_CONVEX);
+
+/* ---------------- painting ---------------- */
+function brushAt(hit, erase) {
+  const p = hit.part, edge = $('#brushEdge').checked, cosL = Math.cos(+$('#brushAng').value * Math.PI / 180);
+  const faces = brushFaces(hit, +$('#brush').value, edge ? cosL : null);
+  const c = erase ? 0 : S.cur;
+  const changed = faces.filter(f => p.mat[f] !== c);
+  changed.forEach(f => p.mat[f] = c);
+  if (changed.length) refreshColors(p, changed);
+  return faces;
+}
+// Precision pass at the end of a stroke: the faces along the stroke border are split into small
+// triangles and coloured by the exact brush outline (distance to the stroke path < R).
+function refineStroke(st) {
+  const p = S.parts.find(q => q.geom === st.geom); if (!p || !st.touched.size) return;
+  const snap = undoStack[undoStack.length - 1], prevP = snap && snap.parts.find(q => q.geom === p.geom);
+  if (!prevP) return; const prev = prevP.mat;
+  const R = st.R, R2 = R * R, pts = st.pts, tgt = Math.max(R / 6, 0.03), pos = posOf(p);
+  const vidA = p.geom.userData.vid || (p.geom.userData.vid = weldPositions(pos));
+  const A = { vid: vidA, nV: maxPlus1(vidA), F: p.mat.length }; // light: no full edge map needed
+  // faces sharing an edge (2 corners) with any face of `set`, found with one linear scan
+  const around = set => {
+    const mark = new Uint8Array(A.nV), out = [];
+    for (const f of set) { mark[vidA[3 * f]] = 1; mark[vidA[3 * f + 1]] = 1; mark[vidA[3 * f + 2]] = 1; }
+    for (let f = 0; f < A.F; f++) if (mark[vidA[3 * f]] + mark[vidA[3 * f + 1]] + mark[vidA[3 * f + 2]] >= 2 && !set.has(f)) out.push(f);
+    return out;
+  };
+  const d2 = (x, y, z) => { // squared distance to the stroke polyline
+    let best = Infinity;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[Math.min(i + 1, pts.length - 1)];
+      const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, L = dx * dx + dy * dy + dz * dz;
+      let t = L > 0 ? ((x - a.x) * dx + (y - a.y) * dy + (z - a.z) * dz) / L : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const qx = a.x + t * dx - x, qy = a.y + t * dy - y, qz = a.z + t * dz - z, q = qx * qx + qy * qy + qz * qz;
+      if (q < best) best = q;
+    }
+    return best;
+  };
+  // candidates: touched faces + their neighbours (an edge can cross the circle with no corner inside)
+  const cand = new Set(st.touched); around(st.touched).forEach(f => cand.add(f));
+  const ring = new Set(around(cand));
+  const leafP = [], leafM = []; let split = 0;
+  const L2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+  const rec = (a, b, c, depth, base) => {
+    const ia = d2(...a) < R2, ib = d2(...b) < R2, ic = d2(...c) < R2;
+    const cen = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3], dc = d2(...cen), icn = dc < R2;
+    const e2 = Math.max(L2(a, b), L2(b, c), L2(c, a));
+    const mixed = !(ia === ib && ib === ic && ic === icn);
+    const nearBig = !mixed && e2 > R2 * 2 && dc < e2; // big triangle that may hold the whole circle inside
+    if ((mixed || nearBig) && depth < 7 && e2 > tgt * tgt) {
+      const ab = mid(a, b), bc = mid(b, c), ca = mid(c, a); split++;
+      rec(a, ab, ca, depth + 1, base); rec(ab, b, bc, depth + 1, base); rec(ca, bc, c, depth + 1, base); rec(ab, bc, ca, depth + 1, base);
+      return;
+    }
+    leafP.push(...a, ...b, ...c); leafM.push(icn ? st.color : base);
+  };
+  for (const f of cand) {
+    const o = 9 * f, a = [pos[o], pos[o + 1], pos[o + 2]], b = [pos[o + 3], pos[o + 4], pos[o + 5]], c = [pos[o + 6], pos[o + 7], pos[o + 8]];
+    rec(a, b, c, 0, prev[f]);
+  }
+  if (!split) return; // nothing crossed the outline finely enough to matter
+  // local T-junction repair on the changed area plus one untouched ring around it
+  const subP = [leafP], subM = [leafM];
+  const ringP = new Float32Array(ring.size * 9), ringM = new Uint8Array(ring.size); let k = 0;
+  for (const f of ring) { ringP.set(pos.subarray(9 * f, 9 * f + 9), 9 * k); ringM[k++] = p.mat[f]; }
+  const fx = fixTJunctions(concatF32([new Float32Array(leafP), ringP]), Uint8Array.from([...leafM, ...ringM]));
+  // untouched faces are copied in contiguous runs (fast even on ~1M triangles)
+  const drop = new Uint8Array(A.F); cand.forEach(f => drop[f] = 1); ring.forEach(f => drop[f] = 1);
+  const runs = []; let nKeep = 0;
+  for (let f = 0; f < A.F;) { if (drop[f]) { f++; continue; } let e = f; while (e < A.F && !drop[e]) e++; runs.push(f, e); nKeep += e - f; f = e; }
+  const keep = { length: nKeep };
+  const np = new Float32Array(nKeep * 9 + fx.pos.length), nm = new Uint8Array(nKeep + fx.mat.length);
+  const nv = new Int32Array(np.length / 3), key = (a, i) => a[i] + ',' + a[i + 1] + ',' + a[i + 2];
+  const on = p.geom.attributes.normal.array, nn = new Float32Array(np.length);
+  for (let i = 0, o = 0; i < runs.length; i += 2) {
+    const a = runs[i], b = runs[i + 1];
+    np.set(pos.subarray(9 * a, 9 * b), 9 * o); nn.set(on.subarray(9 * a, 9 * b), 9 * o);
+    nm.set(p.mat.subarray(a, b), o); nv.set(A.vid.subarray(3 * a, 3 * b), 3 * o); o += b - a;
+  }
+  np.set(fx.pos, nKeep * 9); nm.set(fx.mat, nKeep);
+  // vertex ids without re-welding the whole part: kept faces keep theirs, the rebuilt patch reuses the
+  // ids of original corners (same float bits) and numbers its new points after the old ones
+  const old = new Map(); for (const f of [...cand, ...ring]) for (let c = 0; c < 3; c++) old.set(key(pos, 9 * f + 3 * c), A.vid[3 * f + c]);
+  let next = A.nV; const fresh = new Map();
+  for (let i = keep.length * 3, j = 0; i < nv.length; i++, j += 3) {
+    const k = key(fx.pos, j); let v = old.get(k);
+    if (v === undefined) { v = fresh.get(k); if (v === undefined) { v = next++; fresh.set(k, v); } }
+    nv[i] = v;
+  }
+  // normals: the surface did not change shape, so kept faces copy theirs and new points interpolate
+  // the old normals at the same spot (no whole-part recompute)
+  const bvh = p.geom.boundsTree, oi = p.geom.index.array;
+  const tri = new THREE.Triangle(), bc = new V3(), q = new V3(), hitT = {};
+  const va = new V3(), vb = new V3(), vc = new V3();
+  for (let i = keep.length * 3, j = 0; i < nv.length; i++, j += 3) {
+    q.set(fx.pos[j], fx.pos[j + 1], fx.pos[j + 2]);
+    const r = bvh.closestPointToPoint(q, hitT); if (!r) continue;
+    const f = Math.floor(oi[3 * r.faceIndex] / 3), o = 9 * f;
+    va.fromArray(pos, o); vb.fromArray(pos, o + 3); vc.fromArray(pos, o + 6); tri.set(va, vb, vc); tri.getBarycoord(r.point, bc);
+    let x = 0, y = 0, z = 0; for (let c = 0; c < 3; c++) { const w = bc.getComponent(c); x += w * on[o + 3 * c]; y += w * on[o + 3 * c + 1]; z += w * on[o + 3 * c + 2]; }
+    const l = Math.hypot(x, y, z) || 1; nn[3 * i] = x / l; nn[3 * i + 1] = y / l; nn[3 * i + 2] = z / l;
+  }
+  if (S.sels.has(p.geom)) S.sels.delete(p.geom);
+  removePartMesh(p);
+  const np2 = newPart(np, nm, p.name, p.id, nv, { box: p.geom.boundingBox, sphere: p.geom.boundingSphere, normals: nn }); np2.visible = p.visible; np2.mesh.visible = p.visible;
+  S.parts[S.parts.indexOf(p)] = np2;
+}
+const _sph = new THREE.Sphere(), _cp = new V3(), _tn = new V3();
+function brushFaces(hit, R, cosL) {
+  const p = hit.part, pos = posOf(p), R2 = R * R, pt = hit.point;
+  const bvh = p.geom.boundsTree, idx = p.geom.index;
+  if (cosL == null && bvh && idx) {
+    _sph.set(pt, R); const out = [], n = hit.normal, ia = idx.array;
+    bvh.shapecast({
+      intersectsBounds: box => _sph.intersectsBox(box),
+      intersectsTriangle: (tri, t) => {
+        if (tri.closestPointToPoint(pt, _cp).distanceToSquared(pt) > R2) return false;
+        tri.getNormal(_tn); if (n && _tn.dot(n) < -0.3) return false; // skip the far side of thin walls
+        out.push(Math.floor(ia[3 * t] / 3)); return false;
+      },
+    });
+    return out;
+  }
+  const near = h => {
+    const o = 9 * h; let cx = 0, cy = 0, cz = 0;
+    for (let k = 0; k < 9; k += 3) {
+      const dx = pos[o + k] - pt.x, dy = pos[o + k + 1] - pt.y, dz = pos[o + k + 2] - pt.z;
+      if (dx * dx + dy * dy + dz * dz <= R2) return true;
+      cx += pos[o + k]; cy += pos[o + k + 1]; cz += pos[o + k + 2];
+    }
+    cx = cx / 3 - pt.x; cy = cy / 3 - pt.y; cz = cz / 3 - pt.z;
+    return cx * cx + cy * cy + cz * cz <= R2;
+  };
+  return bfs(p.geom, hit.face, (f, h, A) => (cosL == null || dotN(A, f, h) >= cosL) && near(h));
+}
+function smartBrushAt(hit, erase) {
+  const p = hit.part;
+  if (erase && !S.sels.has(p.geom)) return;
+  const sel = ensureSel(p), v = erase ? 0 : 1;
+  const changed = brushFaces(hit, +$('#smartBrushR').value, null).filter(f => sel[f] !== v);
+  changed.forEach(f => sel[f] = v);
+  if (changed.length) { refreshColors(p, changed); smartInfo(); }
+}
+function fillAt(hit) {
+  const p = hit.part, mode = $('#fillMode').value, cosL = Math.cos(+$('#fillAng').value * Math.PI / 180);
+  const m0 = p.mat[hit.face];
+  const acc = mode === 'angle' ? (f, h, A) => dotN(A, f, h) >= cosL
+    : mode === 'vale' ? valleyOk(cosL)
+    : mode === 'color' ? (f, h) => p.mat[h] === m0
+    : () => true;
+  const faces = bfs(p.geom, hit.face, acc);
+  faces.forEach(f => p.mat[f] = S.cur);
+  refreshColors(p, faces);
+}
+const smartBrushOn = () => S.tool === 'smart' && $('#smartBrush').checked;
+function updateRing(hit) {
+  if (!hit || !(S.tool === 'paint' || smartBrushOn())) { ring.visible = false; return; }
+  const R = S.tool === 'paint' ? +$('#brush').value : +$('#smartBrushR').value;
+  ring.visible = true; ring.scale.setScalar(R);
+  ring.position.copy(hit.point).addScaledVector(hit.normal, 0.05);
+  ring.lookAt(hit.point.clone().add(hit.normal));
+}
+
+/* ---------------- T-junction repair ---------------- */
+// Boolean results leave vertices sitting in the middle of a neighbour's edge. Split those edges so
+// every edge is shared exactly by two faces again (keeps Smart/Balde flowing and slicers happy).
+function fixTJunctions(pos, mat) {
+  for (let pass = 0; pass < 4; pass++) {
+    const F = mat.length, vid = weldPositions(pos), nV = maxPlus1(vid);
+    const key = (a, b) => a < b ? a * nV + b : b * nV + a, cnt = new Map();
+    for (let i = 0; i < F * 3; i++) { const f = (i / 3) | 0, e = i % 3, k = key(vid[i], vid[3 * f + (e + 1) % 3]); cnt.set(k, (cnt.get(k) || 0) + 1); }
+    const open = [], ends = new Set();
+    for (let i = 0; i < F * 3; i++) {
+      const f = (i / 3) | 0, e = i % 3, a = vid[i], b = vid[3 * f + (e + 1) % 3];
+      if (a !== b && cnt.get(key(a, b)) === 1) { open.push(i); ends.add(a); ends.add(b); }
+    }
+    if (!open.length || open.length > 30000) break;
+    const V = new Float64Array(nV * 3); for (let i = 0; i < F * 3; i++) { const v = vid[i]; V[3 * v] = pos[3 * i]; V[3 * v + 1] = pos[3 * i + 1]; V[3 * v + 2] = pos[3 * i + 2]; }
+    const endList = [...ends], split = new Map();
+    for (const i of open) {
+      const f = (i / 3) | 0; if (split.has(f)) continue;
+      const e = i % 3, a = vid[i], b = vid[3 * f + (e + 1) % 3];
+      const ax = V[3 * a], ay = V[3 * a + 1], az = V[3 * a + 2], dx = V[3 * b] - ax, dy = V[3 * b + 1] - ay, dz = V[3 * b + 2] - az;
+      const L2 = dx * dx + dy * dy + dz * dz; if (L2 < 1e-14) continue;
+      const tol2 = Math.max(1e-10, L2 * 1e-10), pts = [];
+      const x0 = Math.min(ax, ax + dx) - 1e-4, x1 = Math.max(ax, ax + dx) + 1e-4;
+      for (const v of endList) {
+        if (v === a || v === b) continue;
+        const px = V[3 * v]; if (px < x0 || px > x1) continue;
+        const t = ((px - ax) * dx + (V[3 * v + 1] - ay) * dy + (V[3 * v + 2] - az) * dz) / L2;
+        if (t <= 1e-6 || t >= 1 - 1e-6) continue;
+        const qx = ax + t * dx - px, qy = ay + t * dy - V[3 * v + 1], qz = az + t * dz - V[3 * v + 2];
+        if (qx * qx + qy * qy + qz * qz < tol2) pts.push([t, v]);
+      }
+      if (pts.length) split.set(f, { e, pts: pts.sort((p, q) => p[0] - q[0]) });
+    }
+    if (!split.size) break;
+    let nF = F; split.forEach(s => nF += s.pts.length);
+    const np = new Float32Array(nF * 9), nm = new Uint8Array(nF); let o = 0;
+    const put = (x, m) => { np.set(x, 9 * o); nm[o++] = m; };
+    for (let f = 0; f < F; f++) {
+      const s = split.get(f);
+      if (!s) { np.set(pos.subarray(9 * f, 9 * f + 9), 9 * o); nm[o++] = mat[f]; continue; }
+      const c = k => [pos[9 * f + 3 * k], pos[9 * f + 3 * k + 1], pos[9 * f + 3 * k + 2]];
+      const A = c(s.e), B = c((s.e + 1) % 3), Cc = c((s.e + 2) % 3);
+      const seq = [A, ...s.pts.map(([, v]) => [V[3 * v], V[3 * v + 1], V[3 * v + 2]]), B];
+      for (let k = 0; k + 1 < seq.length; k++) put([...seq[k], ...seq[k + 1], ...Cc], mat[f]);
+    }
+    pos = np; mat = nm;
+  }
+  return { pos, mat };
+}
+
+/* ---------------- connectors (pin + socket) ---------------- */
+let csgP = null;
+function loadCSG() {
+  return csgP ??= import('https://cdn.jsdelivr.net/npm/three-bvh-csg@0.0.17/src/index.js')
+    .catch(e => { csgP = null; throw new Error('não foi possível carregar o módulo de encaixes (' + e.message + ')'); });
+}
+const CN = { list: [], shape: 'cyl', dir: 'vert', pinOn: 'clicked' };
+const cnGroup = new THREE.Group(); scene.add(cnGroup);
+const cnPinMat = new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.5, transparent: true, opacity: 0.9, depthTest: false });
+const cnHoleMat = new THREE.MeshBasicMaterial({ color: 0x4fc3f7, wireframe: true, transparent: true, opacity: 0.5, depthTest: false });
+function cnParams() {
+  const n = (s, d) => { const v = +$(s).value; return isFinite(v) && v > 0 ? v : d; };
+  return { r: n('#cnDia', 4) / 2, tol: Math.max(0, +$('#cnTol').value || 0), depth: n('#cnDepth', 5), embed: n('#cnEmbed', 3), chamfer: $('#cnChamfer').checked, shape: CN.shape };
+}
+// closed prism/solid of revolution around +Y: rings = [[radius, y], ...] bottom to top, caps closed by centre fans
+function solidRings(rings, segs, phase) {
+  const out = [], P = (r, y, j) => { const t = phase + 2 * Math.PI * j / segs; return [r * Math.cos(t), y, r * Math.sin(t)]; };
+  const [r0, y0] = rings[0], [rT, yT] = rings[rings.length - 1];
+  for (let j = 0; j < segs; j++) {
+    out.push(0, y0, 0, ...P(r0, y0, j), ...P(r0, y0, j + 1));             // bottom cap (facing -Y)
+    out.push(0, yT, 0, ...P(rT, yT, j + 1), ...P(rT, yT, j));             // top cap (facing +Y)
+    for (let i = 0; i + 1 < rings.length; i++) {
+      const [ra, ya] = rings[i], [rb, yb] = rings[i + 1];
+      const a0 = P(ra, ya, j), a1 = P(ra, ya, j + 1), b0 = P(rb, yb, j), b1 = P(rb, yb, j + 1);
+      out.push(...a0, ...b0, ...a1, ...a1, ...b0, ...b1);
+    }
+  }
+  return new Float32Array(out);
+}
+const SHAPES = { cyl: [40, 0, 1], sq: [4, Math.PI / 4, Math.SQRT2], hex: [6, 0, 2 / Math.sqrt(3)] }; // segs, phase, circumradius/inradius
+// local-space geometry of a connector's pin and socket; y = 0 is the surface of the pin's part
+function cnSolids(c, prm) {
+  const [segs, phase, k] = SHAPES[prm.shape];
+  const top = c.gap + prm.depth, bot = -prm.embed, R = prm.r * k;
+  const ch = prm.chamfer ? Math.min(0.6, prm.r * 0.3, prm.depth * 0.3) : 0;
+  const pin = solidRings(ch ? [[R, bot], [R, top - ch], [R - ch * k, top]] : [[R, bot], [R, top]], segs, phase);
+  const Rh = (prm.r + prm.tol) * k;
+  const hole = solidRings([[Rh, bot - 0.01], [Rh, top + 0.3 + prm.tol]], segs, phase);
+  return { pin, hole };
+}
+function cnMatrix(c) {
+  const q = new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), c.dir);
+  return new THREE.Matrix4().compose(c.origin, q, new V3(1, 1, 1));
+}
+function applyM(arr, m) { const v = new V3(); for (let i = 0; i < arr.length; i += 3) { v.fromArray(arr, i).applyMatrix4(m); v.toArray(arr, i); } return arr; }
+// click: find the neighbouring part along the connector axis (hidden parts count too)
+const cnRay = new THREE.Raycaster(); cnRay.firstHitOnly = true;
+function cnAdd(hit) {
+  const X = hit.part, N = hit.normal.clone().normalize();
+  const axis = CN.dir === 'vert' ? new V3(0, Math.sign(N.y) || 1, 0) : N;
+  const back = 2, reach = 40;
+  cnRay.set(hit.point.clone().addScaledVector(axis, -back), axis); cnRay.near = 0; cnRay.far = back + reach;
+  let best = null;
+  for (const q of S.parts) {
+    if (q === X) continue;
+    const hs = []; q.mesh.raycast(cnRay, hs);
+    for (const h of hs) if (!best || h.distance < best.d) best = { part: q, d: h.distance, face: Math.floor(h.face.a / 3) };
+  }
+  if (!best) return toast('Não achei outra peça encostando aqui nessa direção. Clique onde as duas peças se tocam.', 4000);
+  const gap = Math.max(0, best.d - back);
+  if (gap > 8) return toast(`As peças não se encostam aqui (vão de ${gap.toFixed(1)} mm até "${best.part.name}"). Clique bem onde uma toca a outra.`, 4500);
+  if (gap > 1.5) toast(`Atenção: vão de ${gap.toFixed(1)} mm entre as peças aqui; o pino fica mais comprido para atravessá-lo.`, 4000);
+  const P = hit.point.clone();
+  const base = { xId: X.id, yId: best.part.id, xFace: hit.face, yFace: best.face, P, axis, gap };
+  CN.list.push(base); cnRefresh();
+}
+// resolves who gets the pin: origin on the pin part's surface, dir pointing into the socket part
+function cnResolve(c) {
+  const X = S.parts.find(p => p.id === c.xId), Y = S.parts.find(p => p.id === c.yId);
+  if (!X || !Y) return null;
+  if (CN.pinOn === 'clicked') return { pinPart: X, holePart: Y, pinFace: c.xFace, holeFace: c.yFace, origin: c.P, dir: c.axis, gap: c.gap };
+  return { pinPart: Y, holePart: X, pinFace: c.yFace, holeFace: c.xFace, origin: c.P.clone().addScaledVector(c.axis, c.gap), dir: c.axis.clone().negate(), gap: c.gap };
+}
+function cnRefresh() {
+  cnGroup.children.slice().forEach(o => { cnGroup.remove(o); o.geometry.dispose(); });
+  const prm = cnParams(), lines = [];
+  CN.list = CN.list.filter(c => cnResolve(c));
+  CN.list.forEach((c, i) => {
+    const r = cnResolve(c), sol = cnSolids(r, prm), m = cnMatrix(r);
+    for (const [arr, mat] of [[sol.pin, cnPinMat], [sol.hole, cnHoleMat]]) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(applyM(arr.slice(), m), 3)); g.computeVertexNormals();
+      const mesh = new THREE.Mesh(g, mat); mesh.renderOrder = 5; cnGroup.add(mesh);
+    }
+    lines.push(`<div style="display:flex;gap:6px;align-items:center;margin:3px 0"><span style="flex:1">${i + 1}. pino em <b>${esc(r.pinPart.name)}</b> → encaixe em <b>${esc(r.holePart.name)}</b>${r.gap > 0.05 ? ` <span style="color:var(--mut)">(vão ${r.gap.toFixed(1)} mm)</span>` : ''}</span><button data-cndel="${i}" style="flex:0 0 auto;padding:2px 8px">×</button></div>`);
+  });
+  cnGroup.visible = S.tool === 'conn';
+  $('#cnList').innerHTML = lines.length ? lines.join('') : 'Nenhum. Clique no modelo para marcar.';
+  $$('[data-cndel]').forEach(b => b.onclick = () => { CN.list.splice(+b.dataset.cndel, 1); cnRefresh(); });
+}
+async function cnApply() {
+  if (!CN.list.length) return toast('Marque pelo menos um conector clicando no modelo');
+  const prm = cnParams();
+  await busy(async () => {
+    const CSG = await loadCSG();
+    const jobs = CN.list.map(c => { const r = cnResolve(c); return { ...r, sol: cnSolids(r, prm), m: cnMatrix(r) }; });
+    pushHistory();
+    // pins: added as extra closed shells overlapping the part (slicers merge overlapping shells)
+    const byPin = new Map();
+    for (const j of jobs) { if (!byPin.has(j.pinPart.id)) byPin.set(j.pinPart.id, []); byPin.get(j.pinPart.id).push(j); }
+    // sockets: real boolean subtraction
+    const byHole = new Map();
+    for (const j of jobs) { if (!byHole.has(j.holePart.id)) byHole.set(j.holePart.id, []); byHole.get(j.holePart.id).push(j); }
+    const cur = id => S.parts.find(p => p.id === id);
+    for (const [id, js] of byHole) {
+      const H = cur(id), src = posOf(H), F = H.mat.length;
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(src), 3)); g.computeVertexNormals();
+      const mid = new Float32Array(F * 3); for (let f = 0; f < F; f++) mid[3 * f] = mid[3 * f + 1] = mid[3 * f + 2] = H.mat[f];
+      g.setAttribute('matid', new THREE.BufferAttribute(mid, 1));
+      let brush = new CSG.Brush(g); brush.updateMatrixWorld();
+      const ev = new CSG.Evaluator(); ev.attributes = ['position', 'normal', 'matid']; ev.useGroups = false;
+      for (const j of js) {
+        const hp = applyM(j.sol.hole.slice(), j.m), hF = hp.length / 9;
+        const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.BufferAttribute(hp, 3)); hg.computeVertexNormals();
+        hg.setAttribute('matid', new THREE.BufferAttribute(new Float32Array(hF * 3).fill(H.mat[j.holeFace] || 0), 1));
+        const hb = new CSG.Brush(hg); hb.updateMatrixWorld();
+        const res = ev.evaluate(brush, hb, CSG.SUBTRACTION);
+        brush = new CSG.Brush(res.geometry); brush.updateMatrixWorld();
+      }
+      let rg = brush.geometry; if (rg.index) rg = rg.toNonIndexed();
+      const rp = new Float32Array(rg.attributes.position.array), rm = rg.attributes.matid.array, nF = rp.length / 9;
+      const nm = new Uint8Array(nF); for (let f = 0; f < nF; f++) nm[f] = Math.round(rm[3 * f]);
+      const fx = fixTJunctions(rp, nm);
+      replaceGeom(H, fx.pos, fx.mat);
+    }
+    for (const [id, js] of byPin) {
+      const M = cur(id), extra = js.map(j => applyM(j.sol.pin.slice(), j.m));
+      const pos = concatF32([posOf(M), ...extra]), mat = new Uint8Array(pos.length / 9);
+      mat.set(M.mat); let o = M.mat.length;
+      js.forEach((j, i) => { const n = extra[i].length / 9; mat.fill(M.mat[j.pinFace] || 0, o, o + n); o += n; });
+      replaceGeom(M, pos, mat);
+    }
+    const n = CN.list.length; CN.list = []; S.sels.clear(); cnRefresh(); updateUI(); updatePlane();
+    toast(`${n} conector(es) criado(s): pino(s) adicionado(s) e encaixe(s) aberto(s)`, 3500);
+  }, 'Criando encaixes…');
+}
+$$('#cnShape button, #cnDir button, #cnPinOn button').forEach(b => b.onclick = () => {
+  const seg = b.parentElement; seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  CN[{ cnShape: 'shape', cnDir: 'dir', cnPinOn: 'pinOn' }[seg.id]] = b.dataset.v; cnRefresh();
+});
+['#cnDia', '#cnTol', '#cnDepth', '#cnEmbed', '#cnChamfer'].forEach(s => $(s).addEventListener('input', cnRefresh));
+$('#bCnUndo').onclick = () => { CN.list.pop(); cnRefresh(); };
+$('#bCnClear').onclick = () => { CN.list = []; cnRefresh(); };
+$('#bCnApply').onclick = cnApply;
+
+/* ---------------- cutting ---------------- */
+function lerpEdge(a, da, b, db) {
+  // canonical order so the same edge always yields bit-identical points
+  if (a[0] < b[0] || (a[0] === b[0] && (a[1] < b[1] || (a[1] === b[1] && a[2] < b[2])))) {
+    const t = da / (da - db); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  }
+  const t = db / (db - da); return [b[0] + (a[0] - b[0]) * t, b[1] + (a[1] - b[1]) * t, b[2] + (a[2] - b[2]) * t];
+}
+function pointInPoly(pt, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i], b = poly[j];
+    if (((a.y > pt.y) !== (b.y > pt.y)) && (pt.x < (b.x - a.x) * (pt.y - a.y) / (b.y - a.y) + a.x)) inside = !inside;
+  }
+  return inside;
+}
+function buildCaps(segs, n) {
+  const key = p => p[0] + ',' + p[1] + ',' + p[2];
+  const S2 = [];
+  for (const s of segs) { const ks = key(s[0]), ke = key(s[1]); if (ks !== ke) S2.push({ a: s[0], ks, ke, m: s[2] }); }
+  const starts = new Map();
+  S2.forEach((s, i) => { let l = starts.get(s.ks); if (!l) starts.set(s.ks, l = []); l.push(i); });
+  const used = new Uint8Array(S2.length), loops = [];
+  for (let i = 0; i < S2.length; i++) {
+    if (used[i]) continue;
+    const pts = []; let cur = i;
+    while (cur !== -1) {
+      used[cur] = 1; pts.push(S2[cur].a);
+      const c = starts.get(S2[cur].ke); cur = -1;
+      if (c) for (const j of c) if (!used[j]) { cur = j; break; }
+    }
+    if (pts.length >= 3) loops.push({ pts, m: S2[i].m });
+  }
+  const N = n.clone().normalize();
+  const U = (Math.abs(N.x) < 0.9 ? new V3(1, 0, 0) : new V3(0, 1, 0)).cross(N).normalize();
+  const W = new V3().crossVectors(N, U);
+  const L = loops.map(l => {
+    const p2 = l.pts.map(p => { const v = new THREE.Vector2(p[0] * U.x + p[1] * U.y + p[2] * U.z, p[0] * W.x + p[1] * W.y + p[2] * W.z); v.p3 = p; return v; });
+    const bb = new THREE.Box2().setFromPoints(p2);
+    return { p2, m: l.m, area: Math.abs(THREE.ShapeUtils.area(p2)), bb, depth: 0, parents: [], holes: [] };
+  });
+  L.forEach((l, i) => {
+    const t = l.p2[0];
+    L.forEach((o, j) => { if (i !== j && o.area > l.area && o.bb.containsPoint(t) && pointInPoly(t, o.p2)) { l.depth++; l.parents.push(j); } });
+  });
+  L.forEach(l => {
+    if (l.depth % 2 === 0) return;
+    let best = null;
+    for (const j of l.parents) if (L[j].depth === l.depth - 1 && (!best || L[j].area < best.area)) best = L[j];
+    if (best) best.holes.push(l);
+  });
+  const out = [], ab = new V3(), ac = new V3();
+  for (const l of L) {
+    if (l.depth % 2) continue;
+    const contour = l.p2.slice(), hs = l.holes.map(h => h.p2.slice());
+    const tris = THREE.ShapeUtils.triangulateShape(contour, hs);
+    const all = contour.concat(...hs);
+    for (const [ia, ib, ic] of tris) {
+      const a = all[ia].p3; let b = all[ib].p3, c = all[ic].p3;
+      ab.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); ac.set(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
+      if (ab.cross(ac).dot(N) > 0) [b, c] = [c, b]; // cap of positive side faces -n
+      out.push([a, b, c, l.m]);
+    }
+  }
+  return out;
+}
+function cutPart(p, n, d, gap, cap) {
+  const pos = posOf(p), mat = p.mat, F = mat.length;
+  const A = [], Am = [], B = [], Bm = [], segs = [];
+  const D = [0, 0, 0], Vs = [null, null, null];
+  for (let f = 0; f < F; f++) {
+    const o = 9 * f;
+    for (let k = 0; k < 3; k++) {
+      const v = [pos[o + 3 * k], pos[o + 3 * k + 1], pos[o + 3 * k + 2]];
+      Vs[k] = v; let dd = n.x * v[0] + n.y * v[1] + n.z * v[2] - d;
+      if (Math.abs(dd) < 1e-7) dd = 1e-7; D[k] = dd;
+    }
+    const s0 = D[0] > 0, s1 = D[1] > 0, s2 = D[2] > 0, m = mat[f];
+    if (s0 && s1 && s2) { A.push(...Vs[0], ...Vs[1], ...Vs[2]); Am.push(m); continue; }
+    if (!s0 && !s1 && !s2) { B.push(...Vs[0], ...Vs[1], ...Vs[2]); Bm.push(m); continue; }
+    const l = (s0 !== s1 && s0 !== s2) ? 0 : (s1 !== s0 && s1 !== s2) ? 1 : 2;
+    const a = Vs[l], b = Vs[(l + 1) % 3], c = Vs[(l + 2) % 3], da = D[l], db = D[(l + 1) % 3], dc = D[(l + 2) % 3];
+    const P = lerpEdge(a, da, b, db), Q = lerpEdge(a, da, c, dc);
+    if (da > 0) { A.push(...a, ...P, ...Q); Am.push(m); B.push(...P, ...b, ...c, ...P, ...c, ...Q); Bm.push(m, m); segs.push([P, Q, m]); }
+    else { B.push(...a, ...P, ...Q); Bm.push(m); A.push(...P, ...b, ...c, ...P, ...c, ...Q); Am.push(m, m); segs.push([Q, P, m]); }
+  }
+  if (cap && segs.length) {
+    for (const [a, b, c, m] of buildCaps(segs, n)) {
+      A.push(...a, ...b, ...c); Am.push(m);
+      B.push(...a, ...c, ...b); Bm.push(m);
+    }
+  }
+  const mk = (arr, mm, sign) => {
+    if (!arr.length) return null;
+    const pa = new Float32Array(arr);
+    if (gap) { const ox = n.x * gap / 2 * sign, oy = n.y * gap / 2 * sign, oz = n.z * gap / 2 * sign; for (let i = 0; i < pa.length; i += 3) { pa[i] += ox; pa[i + 1] += oy; pa[i + 2] += oz; } }
+    return { pos: pa, mat: Uint8Array.from(mm) };
+  };
+  return [mk(A, Am, 1), mk(B, Bm, -1)];
+}
+
+/* --- plane definition --- */
+// The plate object in the scene is the source of truth (position + orientation).
+// three is Y-up, the printer is Z-up: print = Cq * three  (Cq = +90° about X)
+const Cq = new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), Math.PI / 2), CqInv = Cq.clone().invert();
+const toPrintV = v => new V3(v.x, -v.z, v.y);
+const fromPrintV = v => new V3(v.x, v.z, -v.y);
+const D2R = Math.PI / 180;
+function planeNormal() { return new V3(0, 0, 1).applyQuaternion(planeGroup.quaternion).normalize(); }
+function setOrientationPrint(rx, ry, rz) {
+  planeGroup.quaternion.copy(CqInv).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(rx * D2R, ry * D2R, rz * D2R, 'XYZ')));
+}
+const PRESETS = { top: [0, 0, 0], front: [-90, 0, 0], side: [0, 90, 0] };
+function cutTargets() { const s = selPart(); return s ? [s] : S.parts.filter(p => p.visible); }
+function targetBox() {
+  const box = new THREE.Box3();
+  for (const p of cutTargets()) { p.geom.computeBoundingBox(); box.union(p.geom.boundingBox); }
+  return box;
+}
+function cutRange(n) {
+  const box = targetBox(); if (box.isEmpty()) return [0, 1, box];
+  let mn = Infinity, mx = -Infinity;
+  for (let i = 0; i < 8; i++) {
+    const v = new V3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
+    const d = v.dot(n); mn = Math.min(mn, d); mx = Math.max(mx, d);
+  }
+  return [mn, mx, box];
+}
+function currentD() { return planeNormal().dot(planeGroup.position); }
+const setIn = (sel, v) => { const el = $(sel); if (document.activeElement !== el) el.value = v; };
+function updatePlane() {
+  const has = S.parts.length > 0;
+  const onCut = S.tool === 'cut' && has;
+  const onBarrier = S.tool === 'smart' && has && $('#smartBarrier').checked;
+  planeGroup.visible = onCut || onBarrier;
+  const useGizmo = onCut && S.gizmo !== 'off';
+  if (useGizmo) { if (tc.object !== planeGroup) tc.attach(planeGroup); tc.setMode(S.gizmo); }
+  else if (tc.object) tc.detach();
+  tcHelper.visible = useGizmo;
+  const n = planeNormal(), d = currentD();
+  clipPlane.set(n.clone().negate(), d); // keeps the side below the plane
+  const prev = onCut && $('#cutPreview').checked;
+  S.parts.forEach(p => {
+    const m = p.mesh.material, had = !!(m.clippingPlanes && m.clippingPlanes.length);
+    if (had !== prev) { m.clippingPlanes = prev ? [clipPlane] : null; m.needsUpdate = true; }
+  });
+  planeMesh.scale.set(S.plW, S.plH, 1); planeEdge.scale.set(S.plW, S.plH, 1);
+  const mm = Math.min(S.plW, S.plH); planeArrow.setLength(mm * 0.2, mm * 0.06, mm * 0.035);
+  $('#cutTarget').textContent = 'Alvo: ' + (selPart() ? selPart().name : 'todas as peças visíveis');
+  const [mn, mx] = cutRange(n);
+  setIn('#cutPos', Math.round(Math.min(1, Math.max(0, (d - mn) / ((mx - mn) || 1))) * 1000));
+  const pp = toPrintV(planeGroup.position);
+  setIn('#pX', pp.x.toFixed(1)); setIn('#pY', pp.y.toFixed(1)); setIn('#pZ', pp.z.toFixed(1));
+  const e = new THREE.Euler().setFromQuaternion(Cq.clone().multiply(planeGroup.quaternion), 'XYZ');
+  setIn('#rX', Math.round(e.x / D2R)); setIn('#rY', Math.round(e.y / D2R)); setIn('#rZ', Math.round(e.z / D2R));
+  setIn('#plW', Math.round(S.plW)); setIn('#plH', Math.round(S.plH));
+}
+function resetPlane(preset = 'top') {
+  const box = targetBox();
+  if (!box.isEmpty()) {
+    planeGroup.position.copy(box.getCenter(new V3()));
+    const s = box.getSize(new V3()); S.plW = S.plH = Math.ceil(Math.max(s.x, s.y, s.z) * 1.25 + 10);
+  }
+  setOrientationPrint(...PRESETS[preset]);
+  updatePlane();
+}
+function setD(d) { planeGroup.position.addScaledVector(planeNormal(), d - currentD()); updatePlane(); }
+// barrier test for the Smart selection: true if going from face f to face h crosses the plate
+function makeBarrier(p) {
+  if (!$('#smartBarrier').checked) return null;
+  planeGroup.updateMatrixWorld(); const inv = planeGroup.matrixWorld.clone().invert();
+  const n = planeNormal(), d = currentD(), pos = posOf(p), hw = S.plW / 2, hh = S.plH / 2;
+  const a = new V3(), b = new V3();
+  const cen = (f, v) => { const o = 9 * f; return v.set((pos[o] + pos[o + 3] + pos[o + 6]) / 3, (pos[o + 1] + pos[o + 4] + pos[o + 7]) / 3, (pos[o + 2] + pos[o + 5] + pos[o + 8]) / 3); };
+  return (f, h) => {
+    cen(f, a); cen(h, b);
+    const da = n.dot(a) - d, db = n.dot(b) - d;
+    if ((da > 0) === (db > 0)) return false;
+    a.lerp(b, da / (da - db)).applyMatrix4(inv);
+    return Math.abs(a.x) <= hw && Math.abs(a.y) <= hh;
+  };
+}
+
+/* ---------------- smart selection ---------------- */
+// the Smart selection can span several parts: geometry -> per-face flags
+function ensureSel(p) { let s = S.sels.get(p.geom); if (!s) { s = new Uint8Array(p.mat.length); S.sels.set(p.geom, s); } return s; }
+const selCount = s => { let n = 0; for (let i = 0; i < s.length; i++) n += s[i]; return n; };
+function selParts() { // parts that currently have selected faces, in list order
+  for (const g of [...S.sels.keys()]) if (!S.parts.some(p => p.geom === g)) S.sels.delete(g);
+  return S.parts.filter(p => { const s = S.sels.get(p.geom); return s && selCount(s) > 0; });
+}
+function smartPart() { return selParts()[0] || null; }
+function smartClear() { const ps = selParts(); if (ps.length) selPush(); S.sels.clear(); ps.forEach(p => refreshColors(p)); smartInfo(); }
+// selection history (separate from the model undo, so a wrong click never costs the whole selection)
+const selHist = []; let lastHistT = 0;
+function selPush() {
+  selHist.push({ sels: [...S.sels].map(([g, a]) => [g, a.slice()]), t: performance.now() });
+  if (selHist.length > 30) selHist.shift();
+}
+function selUndo() {
+  const st = selHist.pop(); if (!st) { toast('Nada para voltar na seleção'); return false; }
+  const touched = new Set(S.sels.keys());
+  S.sels = new Map(st.sels.filter(([g]) => S.parts.some(p => p.geom === g)));
+  S.sels.forEach((a, g) => touched.add(g));
+  S.parts.filter(p => touched.has(p.geom)).forEach(p => refreshColors(p));
+  smartInfo(); return true;
+}
+function smartInfo() {
+  const ps = selParts(), n = ps.reduce((a, p) => a + selCount(S.sels.get(p.geom)), 0);
+  $('#smartInfo').textContent = !n ? 'Nada selecionado'
+    : ps.length === 1 ? `${n.toLocaleString()} triângulos selecionados em "${ps[0].name}"`
+    : `${n.toLocaleString()} triângulos selecionados em ${ps.length} peças (${ps.map(p => p.name).join(', ')})`;
+}
+// Tidies a selection: drops 1-face spikes, fills notches, swallows small holes and the thin unpainted
+// slivers left between the selection and colours painted before (what leaves white specks on a crease).
+function cleanSelection(p, sel) {
+  const A = getAdj(p.geom), F = A.F, nb = A.nb, mat = p.mat;
+  let count = 0; for (let f = 0; f < F; f++) count += sel[f];
+  if (!count) return;
+  // 1) majority filter on the border
+  for (let it = 0; it < 6; it++) {
+    const flip = [];
+    for (let f = 0; f < F; f++) {
+      let diff = 0, n = 0;
+      for (let e = 0; e < 3; e++) { const h = nb[3 * f + e]; if (h < 0) continue; n++; if (sel[h] !== sel[f]) diff++; }
+      if (n >= 2 && diff >= 2) flip.push(f);
+    }
+    if (!flip.length) break;
+    for (const f of flip) sel[f] ^= 1;
+  }
+  // 2) small enclosed regions: any unselected island, and unpainted slivers bounded by selection or other colours
+  const limit = Math.max(60, Math.min(50000, Math.round(count * 0.05)));
+  const seen = new Uint8Array(F), stack = [], comp = [];
+  // absorb a region only if it is tiny, or a thin sliver (most of its faces touch its border);
+  // a real feature inside the selection (an eye, a logo) stays out
+  const flood = (start, ok, lim = limit, thin = 0.6) => {
+    comp.length = 0; stack.length = 0; stack.push(start); seen[start] = 1; let touchesSel = false, tooBig = false, rim = 0;
+    while (stack.length) {
+      const f = stack.pop(); comp.push(f); if (comp.length > lim) { tooBig = true; }
+      let border = false;
+      for (let e = 0; e < 3; e++) {
+        const h = nb[3 * f + e]; if (h < 0) continue;
+        if (sel[h]) { touchesSel = true; border = true; continue; }
+        if (!ok(h)) { border = true; continue; }
+        if (!seen[h]) { seen[h] = 1; stack.push(h); }
+      }
+      if (border) rim++;
+    }
+    return touchesSel && !tooBig && (comp.length <= 30 || rim >= comp.length * thin);
+  };
+  for (let f = 0; f < F; f++) if (!sel[f] && !seen[f] && flood(f, () => true)) for (const g of comp) sel[g] = 1;
+  // unpainted bands squeezed between the selection and colour painted before (a rounded crease is
+  // several faces wide, so allow wider bands here)
+  seen.fill(0);
+  const bandLim = Math.max(60, Math.min(80000, Math.round(count * 0.15)));
+  for (let f = 0; f < F; f++) if (!sel[f] && !seen[f] && mat[f] === 0 && flood(f, h => mat[h] === 0, bandLim, 0.3)) for (const g of comp) sel[g] = 1;
+  // final pass on the border after the fills
+  for (let it = 0; it < 3; it++) {
+    const flip = [];
+    for (let f = 0; f < F; f++) {
+      let diff = 0, n = 0;
+      for (let e = 0; e < 3; e++) { const h = nb[3 * f + e]; if (h < 0) continue; n++; if (sel[h] !== sel[f]) diff++; }
+      if (n >= 2 && diff >= 2) flip.push(f);
+    }
+    if (!flip.length) break;
+    for (const f of flip) sel[f] ^= 1;
+  }
+}
+function smartAt(hit, mode) { // mode: set | add | sub
+  const p = hit.part; selPush();
+  if (mode === 'set') { const others = selParts().filter(q => q !== p); S.sels.clear(); others.forEach(q => refreshColors(q)); }
+  const sel = ensureSel(p);
+  if (mode === 'set') sel.fill(0);
+  const cosL = Math.cos(+$('#smartAng').value * D2R), m0 = p.mat[hit.face], sm = S.smartMode;
+  const bar = makeBarrier(p), vok = valleyOk(cosL);
+  const faces = bfs(p.geom, hit.face, (f, h, A) =>
+    (!bar || !bar(f, h)) &&
+    (sm === 'part' || (sm === 'vale' ? vok(f, h, A) : sm === 'curv' ? dotN(A, f, h) >= cosL : p.mat[h] === m0)));
+  const v = mode === 'sub' ? 0 : 1;
+  const prev = v && $('#smartClean').checked ? sel.slice() : null;
+  for (const f of faces) sel[f] = v;
+  if (prev) {
+    cleanSelection(p, sel);
+    // cleaning only smooths the new region: it never drops what was already selected,
+    // nor a small region the click itself found (tiny details like eyes or buttons)
+    for (let i = 0; i < sel.length; i++) if (prev[i]) sel[i] = 1;
+    if (faces.length < 300) for (const f of faces) sel[f] = 1;
+    sel[hit.face] = 1;
+  }
+  refreshColors(p); smartInfo();
+}
+// colour majority filter: a face takes the colour shared by 2+ of its neighbours; small unpainted
+// patches fully enclosed by paint take the surrounding colour
+// lock: optional per-face flags of faces that must keep their colour (e.g. the region just painted)
+function despeckle(p, lock) {
+  const A = getAdj(p.geom), F = A.F, nb = A.nb, mat = p.mat; let changed = 0;
+  for (let it = 0; it < 8; it++) {
+    const upd = [];
+    for (let f = 0; f < F; f++) {
+      const a = nb[3 * f], b = nb[3 * f + 1], c = nb[3 * f + 2];
+      const ca = a >= 0 ? mat[a] : -1, cb = b >= 0 ? mat[b] : -1, cc = c >= 0 ? mat[c] : -1;
+      let m = -1;
+      if (ca >= 0 && ca === cb) m = ca; else if (ca >= 0 && ca === cc) m = ca; else if (cb >= 0 && cb === cc) m = cb;
+      if (m >= 0 && m !== mat[f] && !(lock && lock[f])) upd.push(f, m);
+    }
+    if (!upd.length) break;
+    for (let i = 0; i < upd.length; i += 2) mat[upd[i]] = upd[i + 1];
+    changed += upd.length / 2;
+  }
+  // unpainted slivers (colour 0) enclosed by painted faces: give them the most common bordering colour
+  const seen = new Uint8Array(F), limit = 5000;
+  for (let f = 0; f < F; f++) {
+    if (mat[f] !== 0 || seen[f]) continue;
+    const comp = [f], cnt = {}; seen[f] = 1; let big = false, rim = 0;
+    for (let i = 0; i < comp.length; i++) {
+      const g = comp[i]; if (comp.length > limit) { big = true; }
+      let touches = false;
+      for (let e = 0; e < 3; e++) {
+        const h = nb[3 * g + e]; if (h < 0) continue;
+        if (mat[h] !== 0) { cnt[mat[h]] = (cnt[mat[h]] || 0) + 1; touches = true; continue; }
+        if (!seen[h]) { seen[h] = 1; comp.push(h); }
+      }
+      if (touches) rim++;
+    }
+    // only thin slivers (most faces touch paint); a real white area such as an eye keeps its colour
+    if (big || rim < comp.length * 0.6) continue;
+    let best = -1, bc = 0; for (const k in cnt) if (cnt[k] > bc) { bc = cnt[k]; best = +k; }
+    if (best > 0) { for (const g of comp) if (!(lock && lock[g])) { mat[g] = best; changed++; } }
+  }
+  return changed;
+}
+function smartGrow() {
+  const ps = selParts(); if (!ps.length) return; selPush();
+  for (const p of ps) {
+    const A = getAdj(p.geom), sel = S.sels.get(p.geom), add = [];
+    for (let f = 0; f < A.F; f++) if (sel[f]) for (let e = 0; e < 3; e++) { const h = A.nb[3 * f + e]; if (h >= 0 && !sel[h]) add.push(h); }
+    add.forEach(h => sel[h] = 1); refreshColors(p);
+  }
+  smartInfo();
+}
+function smartInvert() {
+  const ps = selParts(); if (!ps.length) return; selPush();
+  for (const p of ps) { const s = S.sels.get(p.geom); for (let i = 0; i < s.length; i++) s[i] ^= 1; refreshColors(p); }
+  smartInfo();
+}
+function smartPaint() {
+  const ps = selParts(); if (!ps.length) return toast('Selecione uma região com o Smart');
+  pushHistory();
+  for (const p of ps) {
+    const s = S.sels.get(p.geom); for (let f = 0; f < s.length; f++) if (s[f]) p.mat[f] = S.cur;
+    if ($('#smartClean').checked) despeckle(p, s); // cleans specks around it, never undoes what was just painted
+    refreshColors(p);
+  }
+}
+// boundary loops between selected and unselected faces (open borders of the mesh are left alone)
+function selectionLoops(p, sel) {
+  const A = getAdj(p.geom), pos = posOf(p), vid = A.vid, starts = new Map(), edges = [];
+  for (let f = 0; f < A.F; f++) {
+    if (!sel[f]) continue;
+    for (let e = 0; e < 3; e++) {
+      const h = A.nb[3 * f + e]; if (h < 0 || sel[h]) continue;
+      const ia = 3 * f + e, ib = 3 * f + (e + 1) % 3;
+      const ed = { a: vid[ia], b: vid[ib], pa: [pos[3 * ia], pos[3 * ia + 1], pos[3 * ia + 2]], m: p.mat[f], mo: p.mat[h] };
+      let l = starts.get(ed.a); if (!l) starts.set(ed.a, l = []); l.push(edges.length); edges.push(ed);
+    }
+  }
+  // split the boundary into simple closed cycles (a vertex may be touched twice where the selection pinches)
+  const used = new Uint8Array(edges.length), loops = [];
+  const emit = ids => {
+    if (ids.length < 3) return;
+    // cap colours: most common colour on each side of the border
+    const mode = key => { const c = {}; let b = 0, bc = -1; for (const k of ids) { const v = edges[k][key]; c[v] = (c[v] || 0) + 1; if (c[v] > bc) { bc = c[v]; b = v; } } return b; };
+    loops.push({ pts: ids.map(k => edges[k].pa), vids: ids.map(k => edges[k].a), m: mode('m'), mo: mode('mo') });
+  };
+  for (let i = 0; i < edges.length; i++) {
+    if (used[i]) continue;
+    const path = [], at = new Map(); let cur = i;
+    while (cur !== -1) {
+      used[cur] = 1; at.set(edges[cur].a, path.length); path.push(cur);
+      const v = edges[cur].b;
+      if (at.has(v)) { const loop = path.splice(at.get(v)); loop.forEach(k => at.delete(edges[k].a)); emit(loop); }
+      const c = starts.get(v); cur = -1;
+      if (c) for (const j of c) if (!used[j]) { cur = j; break; }
+    }
+    emit(path);
+  }
+  // existing mesh edges between border vertices: a cap must not reuse them as diagonals
+  const onB = new Set(); edges.forEach(e => onB.add(e.a));
+  const meshEdges = new Set();
+  for (let f = 0; f < A.F; f++) for (let e = 0; e < 3; e++) {
+    const a = vid[3 * f + e], b = vid[3 * f + (e + 1) % 3];
+    if (onB.has(a) && onB.has(b)) meshEdges.add(a < b ? a + ':' + b : b + ':' + a);
+  }
+  loops.meshEdges = meshEdges;
+  return loops;
+}
+// triangulate a (roughly planar) 3D loop; returns triangles whose normals point against the loop's Newell normal
+function capLoop(pts, vids, meshEdges) {
+  const N = new V3();
+  for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; N.x += (a[1] - b[1]) * (a[2] + b[2]); N.y += (a[2] - b[2]) * (a[0] + b[0]); N.z += (a[0] - b[0]) * (a[1] + b[1]); }
+  if (N.lengthSq() < 1e-20) return [];
+  N.normalize();
+  const U = (Math.abs(N.x) < 0.9 ? new V3(1, 0, 0) : new V3(0, 1, 0)).cross(N).normalize(), W = new V3().crossVectors(N, U);
+  const p2 = pts.map(p => { const v = new THREE.Vector2(p[0] * U.x + p[1] * U.y + p[2] * U.z, p[0] * W.x + p[1] * W.y + p[2] * W.z); v.p3 = p; return v; });
+  let tris = [];
+  try {
+    const c = p2.slice(), n = c.length, idx = THREE.ShapeUtils.triangulateShape(c, []);
+    if (c.length === n && idx.length === n - 2) {
+      // accept only if every loop edge is used exactly once and every inner edge exactly twice
+      const cnt = new Map();
+      for (const t of idx) for (let k = 0; k < 3; k++) { const a = t[k], b = t[(k + 1) % 3], key = a < b ? a * n + b : b * n + a; cnt.set(key, (cnt.get(key) || 0) + 1); }
+      let ok = true;
+      for (const [key, v] of cnt) { const a = Math.floor(key / n), b = key % n, border = b - a === 1 || (a === 0 && b === n - 1); if (v !== (border ? 1 : 2)) { ok = false; break; } }
+      for (let i = 0; ok && i < n; i++) { const a = Math.min(i, (i + 1) % n), b = Math.max(i, (i + 1) % n); if (cnt.get(a * n + b) !== 1) ok = false; }
+      if (ok && vids && meshEdges) for (const [key, v] of cnt) {
+        if (v !== 2) continue; const a = vids[Math.floor(key / n)], b = vids[key % n];
+        if (meshEdges.has(a < b ? a + ':' + b : b + ':' + a)) { ok = false; break; }
+      }
+      if (ok) tris = idx.map(t => t.map(i => c[i].p3));
+    }
+  } catch { }
+  if (!tris.length) { // fan from the centroid for twisted loops
+    const c = [0, 0, 0]; pts.forEach(p => { c[0] += p[0] / pts.length; c[1] += p[1] / pts.length; c[2] += p[2] / pts.length; });
+    for (let i = 0; i < pts.length; i++) tris.push([pts[i], pts[(i + 1) % pts.length], c]);
+  }
+  // orient by the border itself: the cap of the selected piece must run each loop edge backwards (p1 -> p0)
+  const p0 = pts[0], p1 = pts[1];
+  const t = tris.find(t => t.includes(p0) && t.includes(p1));
+  const forward = t && t[(t.indexOf(p0) + 1) % 3] === p1;
+  return forward ? tris.map(([a, b, c]) => [a, c, b]) : tris;
+}
+// Splits part p by the selection: A = selected faces, B = the rest. With cap, both holes are closed
+// (A gets the caps facing out of the selection, B the reversed ones).
+function splitBySelection(p, sel, cap) {
+    const pos = posOf(p);
+    const n0 = selCount(sel);
+    if (cap && n0 >= 200) { // smooth jagged borders: take in notches, drop spikes (only on regions big enough to have them)
+      const keep = sel.slice(), Ad = getAdj(p.geom);
+      for (let it = 0; it < 4; it++) {
+        let changed = 0; const flip = [];
+        for (let f = 0; f < Ad.F; f++) {
+          let same = 0, nbs = 0;
+          for (let e = 0; e < 3; e++) { const h = Ad.nb[3 * f + e]; if (h < 0) continue; nbs++; if (sel[h] === sel[f]) same++; }
+          if (nbs >= 2 && same <= nbs - 2) flip.push(f);
+        }
+        for (const f of flip) { sel[f] ^= 1; changed++; }
+        if (!changed) break;
+      }
+      if (selCount(sel) < n0 * 0.7) sel.set(keep); // smoothing ate the region: keep it as it was
+    }
+    const A = [], Am = [], B = [], Bm = [];
+    for (let f = 0; f < sel.length; f++) {
+      const dst = sel[f] ? A : B, dm = sel[f] ? Am : Bm;
+      for (let k = 0; k < 9; k++) dst.push(pos[9 * f + k]); dm.push(p.mat[f]);
+    }
+    const loops = cap ? selectionLoops(p, sel) : [];
+    for (const L of loops) for (const [a, b, c] of capLoop(L.pts, L.vids, loops.meshEdges)) {
+      A.push(...a, ...b, ...c); Am.push(L.m);   // faces against the loop normal close the selected piece
+      B.push(...a, ...c, ...b); Bm.push(L.mo);  // reversed closes the remainder, in the remainder's colour
+    }
+    return { A, Am, B, Bm, holes: loops.length };
+}
+function smartCheck() {
+  const ps = selParts(); if (!ps.length) { toast('Selecione uma região com o Smart'); return null; }
+  return ps.map(p => { const sel = S.sels.get(p.geom); return { p, sel, all: selCount(sel) === sel.length }; });
+}
+// selected faces of every part go into ONE new part; what is left of each part stays in place
+function smartSplit() {
+  const cs = smartCheck(); if (!cs) return;
+  if (cs.length === 1 && cs[0].all) return toast('A seleção é a peça inteira');
+  busy(() => {
+    const cap = $('#smartCap').checked, A = [], Am = [], rest = [];
+    for (const c of cs) {
+      if (c.all) { A.push(posOf(c.p)); Am.push(c.p.mat); rest.push([c.p, null]); continue; }
+      const r = splitBySelection(c.p, c.sel, cap);
+      A.push(new Float32Array(r.A)); Am.push(Uint8Array.from(r.Am)); rest.push([c.p, r]);
+    }
+    pushHistory(); S.sels.clear();
+    for (const [p, r] of rest) {
+      const idx = S.parts.indexOf(p); removePartMesh(p);
+      if (r) S.parts.splice(idx, 1, newPart(new Float32Array(r.B), Uint8Array.from(r.Bm), p.name, p.id)); else S.parts.splice(idx, 1);
+    }
+    const mat = new Uint8Array(Am.reduce((a, m) => a + m.length, 0)); let o = 0; for (const m of Am) { mat.set(m, o); o += m.length; }
+    const pa = newPart(concatF32(A), mat, cs.length === 1 ? cs[0].p.name + ' (seleção)' : 'Seleção (' + cs.map(c => c.p.name).join(' + ') + ')');
+    S.parts.push(pa); S.selected = pa.id;
+    smartInfo(); updateUI(); updatePlane();
+    toast(cs.length > 1 ? `Seleção de ${cs.length} peças separada como uma nova peça` : 'Seleção separada como nova peça');
+  }, 'Separando…');
+}
+// removes the selected faces; optionally closes the hole they leave in the rest of each part
+function smartDelete() {
+  const cs = smartCheck(); if (!cs) return;
+  busy(() => {
+    const close = $('#smartCloseHole').checked, done = [];
+    let holes = 0;
+    for (const c of cs) done.push([c.p, c.all ? null : splitBySelection(c.p, c.sel, close)]);
+    pushHistory(); S.sels.clear();
+    for (const [p, r] of done) {
+      const idx = S.parts.indexOf(p); removePartMesh(p);
+      if (!r) { S.parts.splice(idx, 1); continue; }
+      holes += r.holes;
+      S.parts.splice(idx, 1, newPart(new Float32Array(r.B), Uint8Array.from(r.Bm), p.name, p.id));
+    }
+    if (!S.parts.some(p => p.id === S.selected)) S.selected = null;
+    smartInfo(); updateUI(); updatePlane();
+    toast(close ? (holes ? `Seleção deletada e ${holes} buraco(s) fechado(s)` : 'Seleção deletada (não ficou buraco)') : 'Seleção deletada (buraco aberto)', 3000);
+  }, 'Deletando…');
+}
+
+function doCut() {
+  const targets = cutTargets(); if (!targets.length) return toast('Nada para cortar');
+  busy(() => {
+    const n = planeNormal(), d = currentD(), gap = +$('#cutGap').value || 0, cap = $('#cutCap').checked;
+    pushHistory();
+    let made = 0; const out = [];
+    for (const p of S.parts) {
+      if (!targets.includes(p)) { out.push(p); continue; }
+      const [a, b] = cutPart(p, n, d, gap, cap);
+      if (!a || !b) { out.push(p); continue; }
+      removePartMesh(p);
+      out.push(newPart(a.pos, a.mat, p.name + ' A'), newPart(b.pos, b.mat, p.name + ' B'));
+      made++;
+    }
+    S.parts = out;
+    if (!made) { undoStack.pop(); toast('O plano não atravessa a peça'); }
+    else { S.selected = null; $('#cutPreview').checked = false; toast(`Corte feito: ${made} peça(s) dividida(s)`); }
+    updateUI(); updatePlane();
+  }, 'Cortando…');
+}
+
+/* ---------------- compactador (mesh simplification) ---------------- */
+let meshoptP = null;
+function loadMeshopt() {
+  return meshoptP ??= import('https://cdn.jsdelivr.net/npm/meshoptimizer@0.22.0/meshopt_simplifier.module.js')
+    .then(async m => { await m.MeshoptSimplifier.ready; return m.MeshoptSimplifier; })
+    .catch(e => { meshoptP = null; throw new Error('não foi possível carregar o compactador (' + e.message + ')'); });
+}
+// Simplifies each colour region separately with locked borders, so colours and region seams survive.
+async function compactPart(p, ratio) { return compactArrays(posOf(p), p.mat, getAdj(p.geom).vid, ratio); }
+// pos: triangle soup (9 floats per face), mat: colour per face, vid: welded vertex id per corner
+async function compactArrays(pos, mat, vid, ratio) {
+  const MS = await loadMeshopt();
+  const F = mat.length, nV = maxPlus1(vid);
+  const verts = new Float32Array(nV * 3);
+  for (let i = 0; i < F * 3; i++) { const v = vid[i]; verts[3 * v] = pos[3 * i]; verts[3 * v + 1] = pos[3 * i + 1]; verts[3 * v + 2] = pos[3 * i + 2]; }
+  const count = new Map(); for (let f = 0; f < F; f++) count.set(mat[f], (count.get(mat[f]) || 0) + 1);
+  const outs = []; let total = 0;
+  for (const [m, cnt] of count) {
+    const idx = new Uint32Array(cnt * 3); let o = 0;
+    for (let f = 0; f < F; f++) if (mat[f] === m) { idx[o++] = vid[3 * f]; idx[o++] = vid[3 * f + 1]; idx[o++] = vid[3 * f + 2]; }
+    const target = Math.max(1, Math.floor(cnt * ratio)) * 3;
+    const [res] = MS.simplify(idx, verts, 3, target, 0.02, ['LockBorder']);
+    outs.push([m, res]); total += res.length / 3;
+  }
+  const np = new Float32Array(total * 9), nm = new Uint8Array(total), nv = new Int32Array(total * 3); let t = 0;
+  for (const [m, res] of outs) for (let i = 0; i < res.length; i += 3, t++) {
+    for (let k = 0; k < 3; k++) { const v = res[i + k]; nv[3 * t + k] = v; np[9 * t + 3 * k] = verts[3 * v]; np[9 * t + 3 * k + 1] = verts[3 * v + 1]; np[9 * t + 3 * k + 2] = verts[3 * v + 2]; }
+    nm[t] = m;
+  }
+  return { pos: np, mat: nm, vid: nv };
+}
+function compact(ratio) {
+  const targets = selPart() ? [selPart()] : S.parts.filter(p => p.visible);
+  if (!targets.length) return toast('Nada para compactar');
+  return busy(async () => {
+    const before = targets.reduce((a, p) => a + p.mat.length, 0);
+    const results = [];
+    for (const p of targets) results.push([p, await compactPart(p, ratio)]);
+    pushHistory();
+    for (const [p, r] of results) {
+      const np = replaceGeom(p, r.pos, r.mat); np.geom.userData.vid = r.vid;
+    }
+    const after = results.reduce((a, [, r]) => a + r.mat.length, 0);
+    S.sels.clear(); updateUI(); updatePlane(); smartInfo();
+    toast(`Compactado: ${before.toLocaleString()} → ${after.toLocaleString()} triângulos`, 3500);
+  }, 'Compactando…');
+}
+function updateCompactInfo() {
+  const pct = +$('#cmpPct').value; $('#cmpLbl').textContent = pct + '%';
+  const t = selPart() ? [selPart()] : S.parts.filter(p => p.visible);
+  const n = t.reduce((a, p) => a + p.mat.length, 0);
+  $('#cmpInfo').textContent = n ? `${selPart() ? selPart().name : 'Todas as visíveis'}: ${n.toLocaleString()} → ~${Math.round(n * pct / 100).toLocaleString()} triângulos` : '';
+}
+
+/* ---------------- transforms ---------------- */
+function replaceGeom(p, pos, mat) {
+  removePartMesh(p);
+  const np = newPart(pos, mat, p.name, p.id); np.visible = p.visible; np.mesh.visible = p.visible;
+  S.parts[S.parts.indexOf(p)] = np; return np;
+}
+function bboxOfPos(pos) {
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (let i = 0; i < pos.length; i += 3) {
+    const x = pos[i], y = pos[i + 1], z = pos[i + 2];
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+  }
+  return new THREE.Box3(new V3(x0, y0, z0), new V3(x1, y1, z1));
+}
+function transformSel(fnMatrix, drop = true) {
+  const p = selPart(); if (!p) return toast('Selecione uma peça');
+  pushHistory();
+  const pos = new Float32Array(posOf(p)); const b = bboxOfPos(pos), c = b.getCenter(new V3());
+  const m = new THREE.Matrix4().makeTranslation(c.x, c.y, c.z).multiply(fnMatrix(b)).multiply(new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z));
+  const v = new V3();
+  for (let i = 0; i < pos.length; i += 3) { v.fromArray(pos, i).applyMatrix4(m); v.toArray(pos, i); }
+  if (m.determinant() < 0) for (let i = 0; i < pos.length; i += 9) for (let k = 0; k < 3; k++) { const t = pos[i + 3 + k]; pos[i + 3 + k] = pos[i + 6 + k]; pos[i + 6 + k] = t; }
+  if (drop) { const nb = bboxOfPos(pos); for (let i = 1; i < pos.length; i += 3) pos[i] -= nb.min.y; }
+  replaceGeom(p, pos, p.mat.slice()); updateUI(); updatePlane();
+}
+function splitLoose() {
+  const p = selPart(); if (!p) return toast('Selecione uma peça');
+  busy(() => {
+    const A = getAdj(p.geom), seen = new Uint8Array(A.F), comps = [];
+    for (let f = 0; f < A.F; f++) { if (seen[f]) continue; const c = bfs(p.geom, f, () => true); c.forEach(x => seen[x] = 1); comps.push(c); }
+    if (comps.length < 2) return toast('A peça já é uma parte única');
+    pushHistory();
+    const pos = posOf(p); const out = [];
+    comps.sort((a, b) => b.length - a.length).forEach((c, i) => {
+      const np = new Float32Array(c.length * 9), nm = new Uint8Array(c.length);
+      c.forEach((f, j) => { np.set(pos.subarray(9 * f, 9 * f + 9), 9 * j); nm[j] = p.mat[f]; });
+      out.push(newPart(np, nm, `${p.name} ${i + 1}`));
+    });
+    const idx = S.parts.indexOf(p); removePartMesh(p); S.parts.splice(idx, 1, ...out); S.selected = null;
+    toast(`${comps.length} partes separadas`); updateUI();
+  }, 'Separando…');
+}
+function subdivide() {
+  const p = selPart() || (S.parts.length === 1 ? S.parts[0] : null);
+  if (!p) return toast('Selecione uma peça');
+  const F = p.mat.length;
+  if (F * 4 > 4e6 && !confirm(`A peça ficará com ${(F * 4).toLocaleString()} triângulos. Continuar?`)) return;
+  busy(() => {
+    pushHistory();
+    const pos = posOf(p), out = new Float32Array(F * 36), nm = new Uint8Array(F * 4);
+    let o = 0;
+    const put = (...pts) => { for (const q of pts) { out[o++] = q[0]; out[o++] = q[1]; out[o++] = q[2]; } };
+    for (let f = 0; f < F; f++) {
+      const i = 9 * f, a = [pos[i], pos[i + 1], pos[i + 2]], b = [pos[i + 3], pos[i + 4], pos[i + 5]], c = [pos[i + 6], pos[i + 7], pos[i + 8]];
+      const mid = (u, v) => [(u[0] + v[0]) / 2, (u[1] + v[1]) / 2, (u[2] + v[2]) / 2];
+      const ab = mid(a, b), bc = mid(b, c), ca = mid(c, a);
+      put(a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca);
+      nm.fill(p.mat[f], 4 * f, 4 * f + 4);
+    }
+    replaceGeom(p, out, nm); S.selected = p.id; updateUI();
+    toast(`Agora com ${(F * 4).toLocaleString()} triângulos`);
+  }, 'Subdividindo…');
+}
+function arrange() {
+  // simple shelf packing on the bed
+  const items = S.parts.filter(p => p.visible).map(p => { p.geom.computeBoundingBox(); return { p, b: p.geom.boundingBox.clone() }; });
+  items.sort((a, b) => (b.b.max.z - b.b.min.z) - (a.b.max.z - a.b.min.z));
+  const W = Math.max(220, ...items.map(i => i.b.max.x - i.b.min.x + 10)); const gapA = 8;
+  let x = 0, z = 0, rowH = 0; const place = [];
+  for (const it of items) {
+    const w = it.b.max.x - it.b.min.x, d = it.b.max.z - it.b.min.z;
+    if (x > 0 && x + w > W) { x = 0; z += rowH + gapA; rowH = 0; }
+    place.push({ it, tx: x - it.b.min.x, tz: z - it.b.min.z, ty: -it.b.min.y }); x += w + gapA; rowH = Math.max(rowH, d);
+  }
+  const tot = new THREE.Box3();
+  place.forEach(q => tot.union(q.it.b.clone().translate(new V3(q.tx, q.ty, q.tz))));
+  const c = tot.getCenter(new V3());
+  for (const q of place) {
+    const pos = new Float32Array(posOf(q.it.p)); const tx = q.tx - c.x, tz = q.tz - c.z;
+    for (let i = 0; i < pos.length; i += 3) { pos[i] += tx; pos[i + 1] += q.ty; pos[i + 2] += tz; }
+    replaceGeom(q.it.p, pos, q.it.p.mat);
+  }
+}
+
+/* ---------------- export ---------------- */
+function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+function gatherPrint(list) { // list of {p, faces?}
+  let count = 0; for (const it of list) count += it.faces ? it.faces.length : it.p.mat.length;
+  const out = new Float32Array(count * 9); let o = 0;
+  for (const it of list) {
+    const pos = posOf(it.p), n = it.faces ? it.faces.length : it.p.mat.length;
+    for (let j = 0; j < n; j++) {
+      const f = it.faces ? it.faces[j] : j;
+      for (let k = 0; k < 3; k++) { const i = 9 * f + 3 * k; out[o++] = pos[i]; out[o++] = -pos[i + 2]; out[o++] = pos[i + 1]; }
+    }
+  }
+  return out;
+}
+function stlBytes(arr) {
+  const n = arr.length / 9, buf = new ArrayBuffer(84 + n * 50), dv = new DataView(buf);
+  const hdr = 'Cortador 3D export'; for (let i = 0; i < hdr.length; i++) dv.setUint8(i, hdr.charCodeAt(i));
+  dv.setUint32(80, n, true); let off = 84;
+  for (let t = 0; t < n; t++) {
+    const i = 9 * t;
+    const ux = arr[i + 3] - arr[i], uy = arr[i + 4] - arr[i + 1], uz = arr[i + 5] - arr[i + 2];
+    const vx = arr[i + 6] - arr[i], vy = arr[i + 7] - arr[i + 1], vz = arr[i + 8] - arr[i + 2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1;
+    dv.setFloat32(off, nx / l, true); dv.setFloat32(off + 4, ny / l, true); dv.setFloat32(off + 8, nz / l, true); off += 12;
+    for (let k = 0; k < 9; k++) { dv.setFloat32(off, arr[i + k], true); off += 4; }
+    off += 2;
+  }
+  return new Uint8Array(buf);
+}
+const safe = s => s.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'peca';
+const esc = s => s.replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+function paintCode(state) { // PrusaSlicer/Bambu triangle-selector encoding of a whole, unsplit triangle
+  if (state === 1) return '4'; if (state === 2) return '8';
+  return (state - 3).toString(16).toUpperCase() + 'C';
+}
+function model3MF(parts) {
+  const s = [];
+  s.push('<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:slic3rpe="http://schemas.slic3r.org/3mf/2017/06">\n');
+  s.push('<metadata name="slic3rpe:Version3mf">1</metadata>\n<metadata name="Application">Cortador3D</metadata>\n<resources>\n<basematerials id="1">');
+  S.palette.forEach((c, i) => s.push(`<base name="Cor ${i + 1}" displaycolor="${c.toUpperCase()}FF"/>`));
+  s.push('</basematerials>\n');
+  let id = 2; const items = [];
+  const r = x => Math.round(x * 1e5) / 1e5;
+  for (const p of parts) {
+    const pos = posOf(p), F = p.mat.length, map = new Map(), vx = [], idx = new Int32Array(F * 3);
+    for (let i = 0; i < F * 3; i++) {
+      const x = r(pos[3 * i]), y = r(-pos[3 * i + 2]), z = r(pos[3 * i + 1]);
+      const k = x + ' ' + y + ' ' + z; let v = map.get(k);
+      if (v === undefined) { v = vx.length; map.set(k, v); vx.push(`<vertex x="${x}" y="${y}" z="${z}"/>`); }
+      idx[i] = v;
+    }
+    s.push(`<object id="${id}" type="model" name="${esc(p.name)}" pid="1" pindex="0"><mesh><vertices>`);
+    s.push(vx.join(''));
+    s.push('</vertices><triangles>');
+    const tr = [];
+    for (let f = 0; f < F; f++) {
+      const a = idx[3 * f], b = idx[3 * f + 1], c = idx[3 * f + 2];
+      if (a === b || b === c || a === c) continue;
+      const m = Math.min(p.mat[f], S.palette.length - 1), code = paintCode(m + 1);
+      tr.push(`<triangle v1="${a}" v2="${b}" v3="${c}" pid="1" p1="${m}" paint_color="${code}" slic3rpe:mmu_segmentation="${code}"/>`);
+    }
+    s.push(tr.join(''));
+    s.push('</triangles></mesh></object>\n'); items.push(id); id++;
+  }
+  s.push('</resources>\n<build>'); items.forEach(i => s.push(`<item objectid="${i}"/>`)); s.push('</build>\n</model>');
+  return new TextEncoder().encode(s.join(''));
+}
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+async function deflateRaw(u8) {
+  if (!window.CompressionStream) return null;
+  const st = new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(st).arrayBuffer());
+}
+async function makeZip(files, type = 'application/zip') {
+  const enc = new TextEncoder(), chunks = [], central = []; let offset = 0, cdSize = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), data = f.data, crc = crc32(data);
+    let comp = await deflateRaw(data), method = 8;
+    if (!comp || comp.length >= data.length) { comp = data; method = 0; }
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, method, true);
+    h.setUint16(10, 0, true); h.setUint16(12, 0x21, true); h.setUint32(14, crc, true); h.setUint32(18, comp.length, true);
+    h.setUint32(22, data.length, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+    chunks.push(h.buffer, name, comp);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+    c.setUint16(10, method, true); c.setUint16(12, 0, true); c.setUint16(14, 0x21, true); c.setUint32(16, crc, true);
+    c.setUint32(20, comp.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true);
+    c.setUint32(42, offset, true);
+    central.push(c.buffer, name);
+    offset += 30 + name.length + comp.length; cdSize += 46 + name.length;
+  }
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+  e.setUint32(12, cdSize, true); e.setUint32(16, offset, true);
+  return new Blob([...chunks, ...central, e.buffer], { type });
+}
+function visibleParts() { const v = S.parts.filter(p => p.visible); if (!v.length) toast('Nenhuma peça visível'); return v; }
+function uniqueNames(parts, ext) { const used = {}; return parts.map(p => { let n = safe(p.name); if (used[n]) n += '_' + (++used[n]); else used[n] = 1; return n + ext; }); }
+
+$('#e3mf').onclick = () => { const ps = visibleParts(); if (!ps.length) return; busy(async () => {
+  const enc = new TextEncoder();
+  const ct = '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>';
+  const rels = '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>';
+  const blob = await makeZip([{ name: '[Content_Types].xml', data: enc.encode(ct) }, { name: '_rels/.rels', data: enc.encode(rels) }, { name: '3D/3dmodel.model', data: model3MF(ps) }], 'model/3mf');
+  download(blob, safe(ps.length === 1 ? ps[0].name : 'projeto') + '.3mf');
+}, 'Gerando 3MF…'); };
+$('#eStlSel').onclick = () => { const p = selPart(); if (!p) return toast('Selecione uma peça'); download(new Blob([stlBytes(gatherPrint([{ p }]))]), safe(p.name) + '.stl'); };
+$('#eStlAll').onclick = () => { const ps = visibleParts(); if (!ps.length) return; download(new Blob([stlBytes(gatherPrint(ps.map(p => ({ p }))))]), 'tudo.stl'); };
+$('#eStlZip').onclick = () => { const ps = visibleParts(); if (!ps.length) return; busy(async () => {
+  const names = uniqueNames(ps, '.stl');
+  download(await makeZip(ps.map((p, i) => ({ name: names[i], data: stlBytes(gatherPrint([{ p }])) }))), 'pecas.zip');
+}, 'Gerando ZIP…'); };
+$('#eColorZip').onclick = () => { const ps = visibleParts(); if (!ps.length) return; busy(async () => {
+  const files = [];
+  S.palette.forEach((hex, ci) => {
+    const list = ps.map(p => { const faces = []; for (let f = 0; f < p.mat.length; f++) if (p.mat[f] === ci) faces.push(f); return { p, faces }; }).filter(x => x.faces.length);
+    if (list.length) files.push({ name: `cor${ci + 1}_${hex.slice(1)}.stl`, data: stlBytes(gatherPrint(list)) });
+  });
+  download(await makeZip(files), 'por_cor.zip');
+}, 'Gerando ZIP…'); };
+
+/* ---------------- UI ---------------- */
+function renderPalette() {
+  for (const box of $$('[data-pal]')) {
+    box.innerHTML = '';
+    S.palette.forEach((c, i) => {
+      const d = document.createElement('div'); d.className = 'sw' + (i === S.cur ? ' on' : ''); d.style.background = c; d.title = `Cor ${i + 1} (filamento ${i + 1})`;
+      d.innerHTML = `<i>${i + 1}</i>`; d.onclick = () => { S.cur = i; renderPalette(); };
+      d.ondblclick = () => { S.cur = i; renderPalette(); openColorEditor(); };
+      d.title = `Cor ${i + 1} (filamento ${i + 1}) ${c} · duplo clique para editar`;
+      box.appendChild(d);
+    });
+  }
+}
+// colour tools (same block in every panel that has a palette)
+const editColor = Object.assign(document.createElement('input'), { type: 'color' });
+editColor.style.cssText = 'position:fixed;left:-100px;top:0;opacity:0'; document.body.appendChild(editColor);
+editColor.oninput = () => { S.palette[S.cur] = editColor.value; updatePalRGB(); refreshAll(); renderPalette(); };
+function openColorEditor() { editColor.value = S.palette[S.cur]; editColor.showPicker ? editColor.showPicker() : editColor.click(); }
+const normHex = s => { s = (s || '').trim().replace(/^#?/, '#'); if (/^#[0-9a-f]{3}$/i.test(s)) s = '#' + [...s.slice(1)].map(c => c + c).join(''); return /^#[0-9a-f]{6}$/i.test(s) ? s.toLowerCase() : null; };
+function addColor(hex) {
+  if (S.palette.length >= 16) return toast('Máximo de 16 cores (16 filamentos)');
+  S.palette.push(hex); S.cur = S.palette.length - 1; updatePalRGB(); renderPalette();
+  toast(`Cor ${S.cur + 1} adicionada (filamento ${S.cur + 1})`);
+}
+for (const box of $$('[data-paltools]')) {
+  box.innerHTML = `
+    <label>Nova cor personalizada</label>
+    <div class="row"><input type="color" data-newcolor value="#ff7a1a" style="height:30px;padding:0;flex:0 0 44px" title="Escolher cor">
+      <input type="text" data-newhex value="#ff7a1a" maxlength="7" style="flex:1" title="Código da cor (#RRGGBB)">
+      <button data-paladd style="flex:0 0 auto">+ Adicionar</button></div>
+    <div class="row" style="margin-top:6px"><button data-paledit title="Ou dê duplo clique numa cor">✎ Editar selecionada</button><button data-paldel>− Remover</button></div>`;
+  const pick = box.querySelector('[data-newcolor]'), hex = box.querySelector('[data-newhex]');
+  pick.oninput = () => hex.value = pick.value;
+  hex.oninput = () => { const h = normHex(hex.value); if (h) pick.value = h; };
+  hex.onkeydown = e => { if (e.key === 'Enter') box.querySelector('[data-paladd]').click(); };
+  box.querySelector('[data-paladd]').onclick = () => { const h = normHex(hex.value) || pick.value; addColor(h); };
+  box.querySelector('[data-paledit]').onclick = openColorEditor;
+}
+$$('[data-paldel]').forEach(el => el.onclick = () => {
+  if (S.palette.length <= 1 || S.cur === 0) return toast('A cor 1 (base) não pode ser removida');
+  pushHistory(); const del = S.cur;
+  for (const p of S.parts) for (let f = 0; f < p.mat.length; f++) { if (p.mat[f] === del) p.mat[f] = 0; else if (p.mat[f] > del) p.mat[f]--; }
+  S.palette.splice(del, 1); S.cur = Math.max(0, del - 1); updatePalRGB(); refreshAll(); renderPalette();
+});
+$$('[data-subdiv]').forEach(el => el.onclick = subdivide);
+
+function updateUI() {
+  markDirty();
+  const list = $('#parts'); list.innerHTML = '';
+  $('#noParts').style.display = S.parts.length ? 'none' : '';
+  $('#drop').classList.toggle('hide', S.parts.length > 0);
+  let tris = 0;
+  for (const p of S.parts) {
+    tris += p.mat.length;
+    const d = document.createElement('div'); d.className = 'part' + (p.id === S.selected ? ' on' : '');
+    d.innerHTML = `<button title="Mostrar/ocultar">${p.visible ? '👁' : '◌'}</button><span class="nm" title="Duplo clique para renomear"></span><span class="ct">${(p.mat.length / 1000).toFixed(1)}k</span><button title="Apagar">✕</button>`;
+    d.querySelector('.nm').textContent = p.name;
+    if (!fits(printDims(groupBox([p])))) { d.querySelector('.nm').textContent = '⚠ ' + p.name; d.querySelector('.nm').title = 'Maior que a área de impressão'; d.querySelector('.nm').style.color = 'var(--bad)'; }
+    const [bEye, bDel] = d.querySelectorAll('button');
+    bEye.onclick = e => { e.stopPropagation(); p.visible = !p.visible; p.mesh.visible = p.visible; updateUI(); };
+    bDel.onclick = e => { e.stopPropagation(); deletePart(p); };
+    d.onclick = () => { S.selected = S.selected === p.id ? null : p.id; updateUI(); updatePlane(); };
+    d.querySelector('.nm').ondblclick = e => { e.stopPropagation(); const n = prompt('Nome da peça', p.name); if (n) { pushHistory(); p.name = n; updateUI(); } };
+    list.appendChild(d);
+    p.mesh.material.emissive.setHex(p.id === S.selected ? 0x2a1606 : 0x000000);
+  }
+  $('#stTris').textContent = tris.toLocaleString() + ' triângulos';
+  const sp = selPart();
+  if (sp) {
+    sp.geom.computeBoundingBox(); const s = sp.geom.boundingBox.getSize(new V3());
+    const txt = `X ${s.x.toFixed(1)} × Y ${s.z.toFixed(1)} × Z ${s.y.toFixed(1)} mm`;
+    $('#dims').innerHTML = `<b style="color:var(--txt)">${esc(sp.name)}</b><br>${txt}`;
+    $('#stSel').textContent = sp.name + ' — ' + txt;
+  } else { $('#dims').textContent = 'Nenhuma peça selecionada.'; $('#stSel').textContent = ''; }
+  $('#bUndo').disabled = !undoStack.length; $('#bRedo').disabled = !redoStack.length;
+  updateCompactInfo(); smartInfo(); updateFit();
+}
+function deletePart(p) { pushHistory(); removePartMesh(p); S.parts = S.parts.filter(x => x !== p); if (S.selected === p.id) S.selected = null; updateUI(); updatePlane(); }
+
+function setTool(t) {
+  S.tool = t;
+  $$('#rail button').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
+  $$('.tool').forEach(b => b.classList.toggle('on', b.dataset.panel === t));
+  ring.visible = false;
+  $('#stTip').textContent = { view: 'Clique para selecionar', smart: 'Clique numa região · Shift adiciona · Ctrl remove', cut: 'Arraste as alças do plano e clique em Cortar · duplo clique posiciona o plano', paint: 'Arraste para pintar · Shift apaga', fill: 'Clique para preencher', conn: 'Clique onde as peças se encostam para marcar um conector' }[t];
+  cnGroup.visible = t === 'conn';
+  renderer.domElement.style.cursor = (t === 'paint' || (t === 'smart' && $('#smartBrush').checked)) ? 'none' : (t === 'fill' || t === 'smart' || t === 'conn') ? 'crosshair' : 'default';
+  updatePlane();
+}
+$$('#rail button').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+
+function frameAll() {
+  const box = new THREE.Box3(); S.parts.filter(p => p.visible).forEach(p => box.union(p.geom.boundingBox));
+  if (box.isEmpty()) return;
+  const c = box.getCenter(new V3()), r = box.getSize(new V3()).length() / 2;
+  const dist = r / Math.sin(camera.fov * Math.PI / 360) * 1.1;
+  const dirv = camera.position.clone().sub(controls.target).normalize();
+  controls.target.copy(c); camera.position.copy(c).addScaledVector(dirv, dist);
+}
+
+// header buttons
+$('#bOpen').onclick = () => $('#file').click();
+$('#file').onchange = e => { if (e.target.files.length) loadFiles([...e.target.files]); e.target.value = ''; };
+$('#bSample').onclick = loadSample;
+$('#bSaveProj').onclick = saveProjectFile;
+$('#bUndo').onclick = undo; $('#bRedo').onclick = redo; $('#bFrame').onclick = frameAll;
+
+// transform buttons
+$$('[data-rot]').forEach(b => b.onclick = () => transformSel(() => {
+  const ax = b.dataset.rot; const m = new THREE.Matrix4();
+  if (ax === 'x') m.makeRotationX(Math.PI / 2); else if (ax === 'y') m.makeRotationZ(Math.PI / 2); else m.makeRotationY(Math.PI / 2);
+  return m;
+}));
+$('#bScale').onclick = () => { const k = (+$('#scalePct').value || 100) / 100; transformSel(() => new THREE.Matrix4().makeScale(k, k, k)); $('#scalePct').value = 100; };
+$('#bDrop').onclick = () => transformSel(() => new THREE.Matrix4());
+$('#bSplitLoose').onclick = splitLoose;
+$('#bDup').onclick = () => { const p = selPart(); if (!p) return toast('Selecione uma peça'); pushHistory(); const np = newPart(new Float32Array(posOf(p)), p.mat.slice(), p.name + ' cópia'); S.parts.push(np); arrange(); S.selected = np.id; updateUI(); };
+$('#bArrange').onclick = () => { if (!S.parts.length) return; pushHistory(); arrange(); updateUI(); frameAll(); updatePlane(); };
+
+// cut panel
+$$('[data-preset]').forEach(b => b.onclick = () => { setOrientationPrint(...PRESETS[b.dataset.preset]); updatePlane(); });
+function setGizmo(m) { S.gizmo = m; $$('#gizmoSeg button').forEach(x => x.classList.toggle('on', x.dataset.gz === m)); updatePlane(); }
+$$('#gizmoSeg button').forEach(b => b.onclick = () => setGizmo(b.dataset.gz));
+$('#cutPos').oninput = e => { const n = planeNormal(); const [mn, mx] = cutRange(n); setD(mn + (mx - mn) * e.target.value / 1000); };
+['#pX', '#pY', '#pZ'].forEach(s => $(s).onchange = () => { planeGroup.position.copy(fromPrintV(new V3(+$('#pX').value, +$('#pY').value, +$('#pZ').value))); updatePlane(); });
+['#rX', '#rY', '#rZ'].forEach(s => $(s).onchange = () => { setOrientationPrint(+$('#rX').value, +$('#rY').value, +$('#rZ').value); updatePlane(); });
+$('#plW').onchange = e => { S.plW = Math.max(1, +e.target.value || 1); updatePlane(); };
+$('#plH').onchange = e => { S.plH = Math.max(1, +e.target.value || 1); updatePlane(); };
+$('#cutPreview').onchange = updatePlane;
+$('#bResetPlane').onclick = () => resetPlane();
+$('#bFlip').onclick = () => { planeGroup.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), Math.PI)); updatePlane(); };
+$('#bCut').onclick = doCut;
+
+// smart panel
+function syncSmartMode() {
+  const m = S.smartMode, ang = m === 'vale' || m === 'curv';
+  $$('#smartMode button').forEach(x => x.classList.toggle('on', x.dataset.sm === m));
+  if (ang) { $('#smartAng').value = S.smartAngs[m]; $('#smartAngLbl').textContent = S.smartAngs[m] + '°'; }
+  $('#smartAngName').textContent = m === 'vale' ? 'Profundidade do vale' : 'Ângulo da quina';
+  $('#smartAng').disabled = !ang;
+  $('#smartModeHint').textContent = {
+    vale: 'Menor = para em vales mais rasos (seleciona menos). Se vazar para outra região, diminua; se pegar pouco, aumente.',
+    curv: 'Para em quinas mais vivas que esse ângulo. Bom para peças mecânicas e bordas retas.',
+    color: 'Seleciona a área conectada com a mesma cor.', part: 'Seleciona toda a parte conectada.' }[m];
+}
+$$('#smartMode button').forEach(b => b.onclick = () => { S.smartMode = b.dataset.sm; syncSmartMode(); });
+$('#smartBrush').onchange = () => { const on = $('#smartBrush').checked; $('#smartBrushBox').style.display = on ? '' : 'none'; renderer.domElement.style.cursor = on ? 'none' : 'crosshair'; if (!on) ring.visible = false; };
+$('#smartBrushR').oninput = e => $('#smartBrushLbl').textContent = e.target.value + ' mm';
+$('#smartAng').oninput = e => { $('#smartAngLbl').textContent = e.target.value + '°'; if (S.smartAngs[S.smartMode] != null) S.smartAngs[S.smartMode] = +e.target.value; };
+syncSmartMode();
+$('#smartBarrier').onchange = updatePlane;
+$('#bSmartUndo').onclick = selUndo; $('#bSmartGrow').onclick = smartGrow; $('#bSmartInv').onclick = smartInvert; $('#bSmartClear').onclick = smartClear;
+$('#bSmartPaint').onclick = smartPaint; $('#bSmartSplit').onclick = smartSplit; $('#bSmartDelete').onclick = smartDelete;
+$('#bDespeckle').onclick = () => {
+  const p = smartPart() || selPart() || (S.parts.length === 1 ? S.parts[0] : null);
+  if (!p) return toast('Selecione uma peça');
+  pushHistory(); const n = despeckle(p); refreshColors(p);
+  toast(n ? `${n.toLocaleString()} triângulos corrigidos` : 'Nada para corrigir');
+};
+
+// compactador, wireframe, fit
+$('#cmpPct').oninput = updateCompactInfo;
+$('#bCompact').onclick = () => compact(+$('#cmpPct').value / 100);
+$('#bSmooth').classList.toggle('primary', S.smooth);
+// precision brush on/off is remembered between sessions
+$('#brushPrec').checked = localStorage.getItem('c3d_brushPrec') !== '0';
+$('#brushPrec').onchange = () => { localStorage.setItem('c3d_brushPrec', $('#brushPrec').checked ? '1' : '0'); toast($('#brushPrec').checked ? 'Pincel de precisão ligado' : 'Pincel de precisão desligado (pinta triângulos inteiros)'); };
+$('#bSmooth').onclick = () => busy(() => {
+  S.smooth = !S.smooth; localStorage.setItem('c3d_smooth', S.smooth ? '1' : '0'); $('#bSmooth').classList.toggle('primary', S.smooth);
+  S.parts.forEach(p => applyNormals(p.geom));
+}, 'Atualizando sombreamento…');
+$('#bWire').onclick = () => { S.wire = !S.wire; $('#bWire').classList.toggle('primary', S.wire); S.parts.forEach(p => p.mesh.material.wireframe = S.wire); };
+// area & model size
+function sizeTargets() { return selPart() ? [selPart()] : S.parts.filter(p => p.visible); }
+function groupBox(parts) { const b = new THREE.Box3(); parts.forEach(p => { if (!p.geom.boundingBox) p.geom.computeBoundingBox(); b.union(p.geom.boundingBox); }); return b; }
+const printDims = b => { const s = b.getSize(new V3()); return { x: s.x, y: s.z, z: s.y }; };
+const fmtDims = d => `${d.x.toFixed(1)} × ${d.y.toFixed(1)} × ${d.z.toFixed(1)} mm`;
+const fits = d => d.x <= S.area.x + 1e-6 && d.y <= S.area.y + 1e-6 && d.z <= S.area.z + 1e-6;
+function updateFit() {
+  const vis = S.parts.filter(p => p.visible);
+  if (!vis.length) { $('#fitInfo').textContent = ''; volMat.color.setHex(0x3a4458); return; }
+  // each piece must fit on its own (pieces are printed apart); the whole set is reported too
+  const tooBig = vis.filter(p => !fits(printDims(groupBox([p]))));
+  const all = printDims(groupBox(vis));
+  volMat.color.setHex(tooBig.length ? 0xff5d5d : 0x3a4458);
+  $('#fitInfo').innerHTML = `Conjunto: ${fmtDims(all)}<br>` + (tooBig.length
+    ? `<span class="fit-bad">⚠ ${tooBig.length} peça(s) maior(es) que a área ${S.area.x}×${S.area.y}×${S.area.z}</span>`
+    : `<span class="fit-ok">✓ Todas as peças cabem na área ${S.area.x}×${S.area.y}×${S.area.z}</span>`);
+}
+function scaleGroup(parts, k) {
+  if (!parts.length || !isFinite(k) || k <= 0 || Math.abs(k - 1) < 1e-6) return;
+  const b = groupBox(parts), px = (b.min.x + b.max.x) / 2, py = b.min.y, pz = (b.min.z + b.max.z) / 2;
+  pushHistory();
+  for (const p of parts) {
+    const src = posOf(p), pos = new Float32Array(src.length);
+    for (let i = 0; i < pos.length; i += 3) { pos[i] = px + (src[i] - px) * k; pos[i + 1] = py + (src[i + 1] - py) * k; pos[i + 2] = pz + (src[i + 2] - pz) * k; }
+    const vid = p.geom.userData.adj ? p.geom.userData.adj.vid : p.geom.userData.vid;
+    const np = replaceGeom(p, pos, p.mat.slice()); if (vid) np.geom.userData.vid = vid;
+  }
+  S.sels.clear(); updateUI(); updatePlane();
+}
+function sizeFactor(dims, size, axis) { return size / (axis === 'z' ? dims.z : Math.max(dims.x, dims.y, dims.z)); }
+function syncAreaInputs() { $('#arX').value = S.area.x; $('#arY').value = S.area.y; $('#arZ').value = S.area.z; }
+['#arX', '#arY', '#arZ'].forEach(s => $(s).onchange = () => {
+  S.area = { x: Math.max(1, +$('#arX').value || 1), y: Math.max(1, +$('#arY').value || 1), z: Math.max(1, +$('#arZ').value || 1) };
+  rebuildBed(); updateFit();
+});
+$('#bApplySize').onclick = () => {
+  const ps = sizeTargets(); if (!ps.length) return toast('Nada carregado');
+  const k = sizeFactor(printDims(groupBox(ps)), +$('#tgtSize').value, $('#tgtAxis').value);
+  scaleGroup(ps, k); toast(`Escala ${(k * 100).toFixed(1)}% → ${fmtDims(printDims(groupBox(ps.map(p => S.parts.find(q => q.id === p.id)))))}`, 3500);
+};
+$('#bFitArea').onclick = () => {
+  const ps = sizeTargets(); if (!ps.length) return toast('Nada carregado');
+  const d = printDims(groupBox(ps)), k = Math.min(S.area.x / d.x, S.area.y / d.y, S.area.z / d.z) * 0.98;
+  scaleGroup(ps, k); toast(`Escala ${(k * 100).toFixed(1)}% para caber em ${S.area.x}×${S.area.y}×${S.area.z}`, 3500);
+};
+syncAreaInputs();
+
+// paint panel
+$('#brush').oninput = e => $('#brushLbl').textContent = e.target.value + ' mm';
+$('#brushAng').oninput = e => $('#brushAngLbl').textContent = e.target.value + '°';
+$('#fillAng').oninput = e => $('#fillAngLbl').textContent = e.target.value + '°';
+$('#bPaintAll').onclick = () => { const p = selPart(); if (!p) return toast('Selecione uma peça'); pushHistory(); p.mat.fill(S.cur); refreshColors(p); };
+
+// pointer interaction (capture phase so it runs before OrbitControls)
+const cv = renderer.domElement;
+let down = null, painting = false, hoverRaf = 0, lastMove = null, stroke = null;
+cv.addEventListener('pointerdown', e => {
+  down = { x: e.clientX, y: e.clientY, b: e.button, gizmo: !!(tc.object && tc.axis) };
+  if (e.button !== 0) return;
+  if (smartBrushOn()) {
+    const hit = pick(e); if (!hit) return;
+    controls.enabled = false; cv.setPointerCapture(e.pointerId);
+    painting = 'sel'; selPush(); smartBrushAt(hit, e.ctrlKey || e.metaKey || S.smartClick === 'sub');
+    return;
+  }
+  if (S.tool === 'paint' || S.tool === 'fill') {
+    const hit = pick(e); if (!hit) return;
+    controls.enabled = false; cv.setPointerCapture(e.pointerId);
+    pushHistory();
+    if (S.tool === 'fill') fillAt(hit);
+    else {
+      painting = true;
+      const faces = brushAt(hit, e.shiftKey);
+      stroke = { geom: hit.part.geom, pts: [hit.point.clone()], R: +$('#brush').value, color: e.shiftKey ? 0 : S.cur, touched: new Set(faces) };
+    }
+  }
+}, { capture: true });
+cv.addEventListener('pointermove', e => {
+  lastMove = e;
+  if (hoverRaf) return;
+  hoverRaf = requestAnimationFrame(() => {
+    hoverRaf = 0; const ev = lastMove;
+    if (S.tool !== 'paint' && !smartBrushOn()) return;
+    const hit = pick(ev); updateRing(hit);
+    if (painting === 'sel' && hit) smartBrushAt(hit, ev.ctrlKey || ev.metaKey || S.smartClick === 'sub');
+    else if (painting && hit) {
+      const faces = brushAt(hit, ev.shiftKey);
+      if (stroke && hit.part.geom === stroke.geom) { stroke.pts.push(hit.point.clone()); faces.forEach(f => stroke.touched.add(f)); }
+    }
+  });
+});
+cv.addEventListener('pointerup', e => {
+  const wasPaint = painting; painting = false; controls.enabled = true;
+  if (wasPaint === true) {
+    const st = stroke; stroke = null;
+    if (st && $('#brushPrec').checked) { try { refineStroke(st); } catch (err) { console.error(err); } }
+    markDirty();
+  }
+  if (!down) return;
+  const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4;
+  if (!moved && down.b === 0 && !wasPaint && !down.gizmo) {
+    if (S.tool === 'view' || S.tool === 'cut') {
+      const hit = pick(e); const id = hit ? hit.part.id : null;
+      if (S.tool === 'view' || hit) { S.selected = id; updateUI(); updatePlane(); }
+    } else if (S.tool === 'conn') {
+      const hit = pick(e); if (hit) cnAdd(hit);
+    } else if (S.tool === 'smart') {
+      const hit = pick(e);
+      const mode = e.shiftKey ? 'add' : (e.ctrlKey || e.metaKey) ? 'sub' : S.smartClick;
+      if (hit) smartAt(hit, mode);
+      else if (mode === 'set') smartClear();
+    }
+  }
+  down = null;
+});
+cv.addEventListener('pointerleave', () => { ring.visible = false; });
+cv.addEventListener('dblclick', e => { if (S.tool !== 'cut') return; const hit = pick(e); if (hit) { planeGroup.position.copy(hit.point); updatePlane(); } });
+cv.addEventListener('contextmenu', e => e.preventDefault());
+
+// keyboard
+addEventListener('keydown', e => {
+  if (e.target.matches && e.target.matches('input,select,textarea')) return;
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === 'z') {
+    e.preventDefault();
+    if (!e.shiftKey && S.tool === 'smart' && selHist.length && selHist[selHist.length - 1].t > lastHistT) selUndo();
+    else e.shiftKey ? redo() : undo();
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveProjectFile(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (k === 'v') setTool('view'); else if (k === 'c') setTool('cut'); else if (k === 'b') setTool('paint'); else if (k === 'g') setTool('fill'); else if (k === 's') setTool('smart'); else if (k === 'k') setTool('conn');
+  else if (k === 'w' && S.tool === 'cut') setGizmo('translate'); else if (k === 'e' && S.tool === 'cut') setGizmo('rotate');
+  else if (k === 'f') frameAll();
+  else if (k === '[' || k === ']') { const el = $('#brush'); el.value = Math.max(0.5, Math.min(60, +el.value * (k === ']' ? 1.25 : 0.8))).toFixed(1); el.oninput({ target: el }); }
+  else if (k === 'delete') { if (S.tool === 'smart' && smartPart()) smartDelete(); else { const p = selPart(); if (p) deletePart(p); } }
+  else if (k === 'escape') { if (S.tool === 'smart' && selParts().length) smartClear(); else { S.selected = null; updateUI(); updatePlane(); } }
+  else if (/^[1-9]$/.test(k) && +k <= S.palette.length) { S.cur = +k - 1; renderPalette(); }
+});
+
+// drag & drop
+const drop = $('#drop');
+offerRestore();
+addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) drop.classList.remove('over'); });
+addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); const fs = [...e.dataTransfer.files]; if (fs.length) loadFiles(fs); });
+
+renderPalette(); updateUI(); setTool('view');
+window.__c3d = { S, cutPart, doCut, setTool, loadSample, model3MF, loadFiles, getAdj, parse3MF, smartAt, smartSplit, smartDelete, refineStroke, compact, cnAdd, cnApply, CN, cnRefresh, planeGroup, planeNormal, currentD, setOrientationPrint, updatePlane, pick };
+</script>
+</body>
+</html>
