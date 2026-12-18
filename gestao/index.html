@@ -33,7 +33,7 @@
       <h1>Entrar</h1>
       <p class="sub">Seus orçamentos e pedidos em qualquer aparelho.</p>
       <label class="field"><span>E-mail</span><input id="login-email" type="email" autocomplete="username" required></label>
-      <label class="field"><span>Senha</span><input id="login-password" type="password" autocomplete="current-password" required></label>
+      <label class="field"><span>Senha</span><span class="pw-field"><input id="login-password" type="password" autocomplete="current-password" required><button type="button" class="pw-toggle" data-action="toggle-pw" aria-label="Mostrar senha" title="Mostrar senha" aria-pressed="false"><svg class="ic"><use href="#i-eye"/></svg></button></span></label>
       <p id="login-error" class="login-error" role="alert" hidden></p>
       <button type="submit" id="login-submit" class="btn btn-primary btn-lg btn-block">Entrar</button>
       <button type="button" class="btn-link login-forgot" data-action="forgot-password">Esqueci minha senha</button>
@@ -69,6 +69,8 @@
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></symbol>
     <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/></symbol>
     <symbol id="i-cube" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></symbol>
     <symbol id="i-tree" viewBox="0 0 24 24"><path d="M12 3 7 9h3l-4 5h3l-4 5h14l-4-5h3l-4-5h3zM12 19v2"/></symbol>
     <symbol id="i-tools" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0 5 5L21 13l-8 8-3-3 1.3-1.3a4 4 0 0 0-5-5L3 8l5-5 3 3-1.3 1.3a4 4 0 0 0 5 0z"/></symbol>
@@ -253,13 +255,13 @@
   <!-- FERRAMENTAS: cada ferramenta é uma página própria, carregada num iframe na primeira vez que é aberta.
        Os iframes ficam carregados ao trocar de ferramenta, para não perder o trabalho em andamento. -->
   <section id="view-tools" class="view" hidden>
-    <div class="view-head">
-      <div><h1 id="tool-title">Ferramentas</h1><p class="sub" id="tool-sub"></p></div>
-      <div class="actions"><a id="tool-full" class="btn" href="arvore.html" target="_blank" rel="noopener"><svg class="ic"><use href="#i-link"/></svg>Abrir em tela cheia</a></div>
-    </div>
-    <div class="tool-menu" role="tablist" aria-label="Ferramentas">
-      <button class="tool-pick" role="tab" data-action="tool" data-tool="arvore"><svg class="ic"><use href="#i-tree"/></svg><span><b>Árvore de Nomes 3D</b><small>Nomes do cliente em STL/3MF</small></span></button>
-      <button class="tool-pick" role="tab" data-action="tool" data-tool="cortador"><svg class="ic"><use href="#i-cut"/></svg><span><b>Cortador 3D</b><small>Cortar, pintar e conectores</small></span></button>
+    <div class="tool-bar">
+      <div class="tool-menu" role="tablist" aria-label="Ferramentas">
+        <button class="tool-pick" role="tab" data-action="tool" data-tool="arvore"><svg class="ic"><use href="#i-tree"/></svg>Árvore de Nomes 3D</button>
+        <button class="tool-pick" role="tab" data-action="tool" data-tool="cortador"><svg class="ic"><use href="#i-cut"/></svg>Cortador 3D</button>
+      </div>
+      <p class="tool-sub" id="tool-sub"></p>
+      <a id="tool-full" class="tool-full" href="arvore.html" target="_blank" rel="noopener" title="Abrir em tela cheia numa aba própria"><svg class="ic"><use href="#i-link"/></svg><span>Tela cheia</span></a>
     </div>
     <iframe id="tool-frame-arvore" class="tool-frame" title="Gerador da Árvore de Nomes 3D" data-src="arvore.html" hidden></iframe>
     <iframe id="tool-frame-cortador" class="tool-frame" title="Cortador 3D" data-src="cortador-3d/index.html" allow="fullscreen" hidden></iframe>

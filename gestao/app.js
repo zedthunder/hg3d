@@ -160,6 +160,9 @@
     if (tab === 'settings') fillSettings();
     if (tab === 'gallery') openGallery();
     if (tab === 'tools') openTool();
+    // Na aba Ferramentas a ferramenta ocupa toda a tela abaixo do menu do site
+    document.body.classList.toggle('tool-mode', tab === 'tools');
+    if (tab === 'tools') syncTopbarHeight();
     window.scrollTo(0, 0);
   }
 
@@ -169,13 +172,17 @@
     cortador: { title: 'Cortador 3D', sub: 'Corte modelos em peças, pinte por cor, adicione pinos e encaixes e exporte 3MF multicolor.', href: 'cortador-3d/index.html' },
   };
   const TOOL_KEY = 'hg-gestao-tool';
+  function syncTopbarHeight() {
+    const bar = $('.topbar');
+    if (bar) document.documentElement.style.setProperty('--topbar-h', `${bar.offsetHeight}px`);
+  }
+  window.addEventListener('resize', syncTopbarHeight);
   // As ferramentas são pesadas (3D): cada uma só carrega na primeira vez que é aberta
   function openTool(name) {
     if (!TOOLS[name]) { try { name = localStorage.getItem(TOOL_KEY); } catch (e) {} }
     if (!TOOLS[name]) name = 'arvore';
     try { localStorage.setItem(TOOL_KEY, name); } catch (e) {}
     const t = TOOLS[name];
-    $('#tool-title').textContent = t.title;
     $('#tool-sub').textContent = t.sub;
     $('#tool-full').href = t.href;
     $$('.tool-pick').forEach((b) => {
@@ -1671,6 +1678,19 @@
   const actions = {
     tab: (b, ev) => { ev.preventDefault(); setTab(b.dataset.tab); },
     tool: (b) => openTool(b.dataset.tool),
+    /* Olhinho: mostra ou esconde o que foi digitado no campo de senha ao lado. */
+    'toggle-pw': (b, ev) => {
+      ev.preventDefault();
+      const input = b.parentElement.querySelector('input');
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      const what = b.getAttribute('aria-label').replace(/^(Mostrar|Esconder) /, '');
+      b.setAttribute('aria-pressed', String(show));
+      b.setAttribute('aria-label', `${show ? 'Esconder' : 'Mostrar'} ${what}`);
+      b.title = b.getAttribute('aria-label');
+      b.querySelector('use').setAttribute('href', show ? '#i-eye-off' : '#i-eye');
+      input.focus();
+    },
     mode: (b) => {
       state.draft.mode = b.dataset.mode;
       if (b.dataset.mode === 'plates' && !state.draft.colors.length) state.draft.colors = [newColor()];
@@ -2381,7 +2401,7 @@
           <li>Em <b>Permissions → Repository permissions</b>, ache <b>Contents</b> e mude para <b>Read and write</b>.</li>
           <li>Clique em <b>Generate token</b>, copie o código (começa com <b>github_pat_</b>) e cole abaixo.</li>
         </ol>
-        <label class="field"><span>Token do GitHub</span><input id="gh-token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
+        <label class="field"><span>Token do GitHub</span><span class="pw-field"><input id="gh-token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"><button type="button" class="pw-toggle" data-action="toggle-pw" aria-label="Mostrar token" title="Mostrar token" aria-pressed="false"><svg class="ic"><use href="#i-eye"/></svg></button></span></label>
         <div class="actions"><button class="btn btn-primary" data-action="gh-save" ${gallery.busy ? 'disabled' : ''}>${icon('check')}${gallery.busy || 'Salvar token'}</button></div>
         <p class="hint">O token só consegue mexer nos arquivos do site. Ele fica salvo na sua conta, então os outros aparelhos já entram prontos.</p>
       </div>`;
