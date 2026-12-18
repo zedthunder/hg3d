@@ -74,6 +74,7 @@
     <symbol id="i-cube" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></symbol>
     <symbol id="i-tree" viewBox="0 0 24 24"><path d="M12 3 7 9h3l-4 5h3l-4 5h14l-4-5h3l-4-5h3zM12 19v2"/></symbol>
     <symbol id="i-tools" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0 5 5L21 13l-8 8-3-3 1.3-1.3a4 4 0 0 0-5-5L3 8l5-5 3 3-1.3 1.3a4 4 0 0 0 5 0z"/></symbol>
+    <symbol id="i-pot" viewBox="0 0 24 24"><path d="M5 8h14M6 8l1 12h10l1-12M8 8V6a4 2 0 0 1 8 0v2M10 11v6M14 11v6"/></symbol>
     <symbol id="i-cut" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></symbol>
   </defs>
 </svg>
@@ -259,11 +260,13 @@
       <div class="tool-menu" role="tablist" aria-label="Ferramentas">
         <button class="tool-pick" role="tab" data-action="tool" data-tool="arvore"><svg class="ic"><use href="#i-tree"/></svg>Árvore de Nomes 3D</button>
         <button class="tool-pick" role="tab" data-action="tool" data-tool="cortador"><svg class="ic"><use href="#i-cut"/></svg>Cortador 3D</button>
+        <button class="tool-pick" role="tab" data-action="tool" data-tool="potes"><svg class="ic"><use href="#i-pot"/></svg>Gerador de Potes</button>
       </div>
       <p class="tool-sub" id="tool-sub"></p>
       <a id="tool-full" class="tool-full" href="arvore.html" target="_blank" rel="noopener" title="Abrir em tela cheia numa aba própria"><svg class="ic"><use href="#i-link"/></svg><span>Tela cheia</span></a>
     </div>
     <iframe id="tool-frame-arvore" class="tool-frame" title="Gerador da Árvore de Nomes 3D" data-src="arvore.html" hidden></iframe>
+    <iframe id="tool-frame-potes" class="tool-frame" title="Gerador de Potes Canelados" data-src="gerador-potes.html" hidden></iframe>
     <iframe id="tool-frame-cortador" class="tool-frame" title="Cortador 3D" data-src="cortador-3d/index.html" allow="fullscreen" hidden></iframe>
   </section>
 

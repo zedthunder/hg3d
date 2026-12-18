@@ -1,0 +1,2049 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gerador de Potes Canelados</title>
+<script>/* inside HG Gestão (iframe): blend into the site */ if (window.self !== window.top) document.documentElement.classList.add('embedded');</script>
+<style>
+  html.embedded { --bg:#0a0e0b; --panel:#101511; --ink:#e6ece7; --mut:#8e9a91; --acc:#39ff14; --line:#253128; color-scheme: dark; }
+  html.embedded button, html.embedded select, html.embedded input[type=number], html.embedded input[type=text] { background:#172019; color:var(--ink); }
+  html.embedded button.primary, html.embedded .tab.on { background:var(--acc); color:#041a06; }
+  html.embedded #info { background:rgba(16,21,17,.88); }
+  html.embedded #warn { color:#ff8a6b; }
+  :root { --bg:#f4f2ee; --panel:#ffffff; --ink:#2d2a26; --mut:#8a847b; --acc:#7d9283; --line:#e5e1da; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); display:flex; height:100vh; overflow:hidden; }
+  #panel { width:340px; min-width:340px; background:var(--panel); border-right:1px solid var(--line); overflow-y:auto; padding:16px 18px 40px; }
+  h1 { font-size:18px; margin:0 0 4px; }
+  .sub { color:var(--mut); font-size:12px; margin-bottom:12px; }
+  fieldset { border:1px solid var(--line); border-radius:10px; padding:10px 12px 6px; margin:0 0 12px; }
+  legend { font-weight:600; font-size:13px; padding:0 6px; color:var(--acc); cursor:pointer; user-select:none; }
+  legend::before { content:'▾ '; display:inline-block; width:14px; }
+  fieldset.closed { padding-bottom:0; border-bottom-color:transparent; border-left-color:transparent; border-right-color:transparent; border-radius:0; }
+  fieldset.closed > legend::before { content:'▸ '; }
+  fieldset.closed > :not(legend) { display:none !important; }
+  .tab small { font-size:10px; opacity:.8; }
+  .row { margin-bottom:9px; }
+  .row label { display:flex; justify-content:space-between; font-size:12px; margin-bottom:3px; }
+  .row .ctl { display:flex; gap:8px; align-items:center; }
+  .row input[type=range] { flex:1; accent-color:var(--acc); }
+  .row input[type=number] { width:64px; padding:3px 4px; border:1px solid var(--line); border-radius:6px; font-size:12px; }
+  .row input[type=text] { width:100%; padding:6px; border:1px solid var(--line); border-radius:6px; font-size:14px; }
+  select, button { font:inherit; font-size:13px; }
+  select { width:100%; padding:6px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  .check { display:flex; align-items:center; gap:8px; font-size:13px; margin:4px 0 9px; }
+  .presets { display:flex; gap:6px; margin-bottom:12px; }
+  .presets button { flex:1; }
+  button { padding:7px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; cursor:pointer; }
+  button:hover { border-color:var(--acc); }
+  button.primary { background:var(--acc); color:#fff; border-color:var(--acc); }
+  button.primary:hover { filter:brightness(1.07); }
+  .exports { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .exports button { font-size:12px; }
+  .exports .wide { grid-column: 1 / -1; }
+  .colors { display:flex; gap:10px; font-size:12px; flex-wrap:wrap; }
+  .colors label { display:flex; align-items:center; gap:4px; }
+  .colors input { width:28px; height:22px; border:none; padding:0; background:none; }
+  #stage { flex:1; position:relative; }
+  #info { position:absolute; left:14px; top:12px; background:rgba(255,255,255,.88); border:1px solid var(--line); border-radius:10px; padding:8px 12px; font-size:12px; line-height:1.6; pointer-events:none; }
+  #info b { font-weight:600; }
+  #warn { color:#b4553c; font-size:12px; margin:4px 0 10px; }
+  .hint { font-size:11px; color:var(--mut); margin-top:6px; line-height:1.4; }
+  #fileRow, #fontRow { display:none; }
+  input[type=file] { width:100%; }
+  .tabs { display:flex; gap:4px; flex-wrap:wrap; margin-bottom:8px; }
+  .tab { padding:5px 9px; font-size:12px; display:flex; align-items:center; gap:5px; }
+  .tab i { width:10px; height:10px; border-radius:50%; border:1px solid #0003; display:inline-block; }
+  .tab.on { background:var(--acc); color:#fff; border-color:var(--acc); }
+  .kitbtns { display:flex; gap:6px; margin-bottom:8px; }
+  .kitbtns button { flex:1; }
+  .wide1 { width:100%; margin-bottom:8px; }
+  button:disabled { opacity:.45; cursor:default; }
+  #fileStatus { font-size:11px; color:var(--mut); margin-top:4px; }
+  #swatches { display:flex; gap:4px; flex-wrap:wrap; margin-top:4px; }
+  #swatches span { width:16px; height:16px; border-radius:4px; border:1px solid #0002; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three-mesh-bvh": "https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="panel">
+  <h1>Pote canelado</h1>
+  <div class="sub">Gera o pote, a tampa, a plaquinha e o bichinho em STL / 3MF (mm).</div>
+
+  <fieldset id="fsProj"><legend>Projetos salvos</legend>
+    <div class="row"><input type="text" id="projName" placeholder="Nome do projeto (ex.: Kit Julia)"></div>
+    <div class="kitbtns"><button class="primary" id="projSave">Salvar</button><button id="projNew">Novo projeto</button></div>
+    <div class="row"><select id="projList"></select></div>
+    <div class="kitbtns"><button id="projOpen">Abrir</button><button id="projDel">Excluir</button></div>
+    <div class="kitbtns"><button id="projExport">Baixar arquivo</button><button id="projImport">Abrir arquivo</button></div>
+    <input type="file" id="projFile" accept=".json" style="display:none">
+    <div class="hint" id="projStatus">Os projetos ficam salvos neste navegador. O que você está fazendo agora também é guardado sozinho.</div>
+  </fieldset>
+
+  <div class="presets">
+    <button data-preset="P">Pequeno</button>
+    <button data-preset="M">Médio</button>
+    <button data-preset="G">Grande</button>
+  </div>
+  <div id="warn"></div>
+
+  <fieldset id="fsKit"><legend>Kit (vários potes)</legend>
+    <div id="tabs" class="tabs"></div>
+    <div class="kitbtns"><button id="kitAdd">+ Adicionar pote</button><button id="kitDel">Remover</button></div>
+    <button id="kitPhoto" class="wide1">Kit pronto: 3 potes + bandeja (como a foto)</button>
+    <div class="hint" style="margin:0 0 8px">Clique na aba ou no pote no 3D pra editar. Tudo abaixo (tamanho, tampa, bichinho, nome, cores) vale só pro pote selecionado.</div>
+    <div class="row"><label>Arrumação dos potes</label>
+      <select id="arrange">
+        <option value="auto">Automática — os maiores atrás, menores na frente</option>
+        <option value="line">Em linha, na ordem das abas</option>
+        <option value="manual">Eu mesmo arrumo — arrasto os potes no 3D</option>
+      </select>
+    </div>
+    <div class="hint" id="manualHint" style="margin:-4px 0 8px;display:none">Clique e segure num pote no 3D e arraste pra onde quiser. Pra girar a vista, arraste fora dos potes. Os potes não deixam entrar um no outro.</div>
+    <div id="fsKitItem"></div>
+    <div class="check"><input type="checkbox" id="trayOn"><label for="trayOn">Bandeja de base</label></div>
+    <div class="row" id="trayShapeRow"><label>Formato / tamanho da bandeja</label>
+      <select id="trayShape">
+        <option value="auto">Automática (contorna os potes, tamanho pela borda)</option>
+        <option value="rect">Retangular — eu escolho largura e profundidade</option>
+        <option value="oval">Oval / redonda — eu escolho largura e profundidade</option>
+      </select>
+    </div>
+    <div class="check"><input type="checkbox" id="trayFluted" checked><label for="trayFluted">Borda da bandeja canelada</label></div>
+    <div class="check"><input type="checkbox" id="trayPockets"><label for="trayPockets">Encaixes (rebaixos) no fundo pros potes</label></div>
+    <div id="fsTray"></div>
+    <div class="colors"><label>Bandeja <input type="color" id="cTray" value="#7d9283"></label></div>
+  </fieldset>
+
+  <fieldset id="fsPote"><legend>Pote</legend></fieldset>
+  <fieldset id="fsCanelado"><legend>Canelado</legend>
+    <div class="row">
+      <label>Estilo</label>
+      <select id="style">
+        <option value="ribs">Gomos arredondados (como na foto)</option>
+        <option value="grooves">Ranhuras côncavas</option>
+      </select>
+    </div>
+  </fieldset>
+  <fieldset id="fsPlaca"><legend>Plaquinha com nome</legend>
+    <div class="check"><input type="checkbox" id="plOn" checked><label for="plOn">Com plaquinha</label></div>
+    <div class="row"><input type="text" id="plText" value="Julia" placeholder="Nome"></div>
+    <div class="row">
+      <label>Fonte</label>
+      <select id="plFont">
+        <option value="gentilis">Gentilis (serifada)</option>
+        <option value="optimer">Optimer (elegante)</option>
+        <option value="droidserif">Droid Serif</option>
+        <option value="helvetiker">Helvetiker (reta)</option>
+        <option value="ttf">Minha fonte .ttf…</option>
+      </select>
+    </div>
+    <div class="row" id="fontRow"><input type="file" id="fontFile" accept=".ttf,.otf"></div>
+    <div class="check"><input type="checkbox" id="plSep" checked><label for="plSep">Imprimir separada, com encaixe (rebaixo) no pote</label></div>
+    <div id="fsPlacaSep"></div>
+  </fieldset>
+  <fieldset id="fsTampa"><legend>Tampa</legend>
+    <div class="check"><input type="checkbox" id="hasLid" checked><label for="hasLid">Com tampa</label></div>
+  </fieldset>
+  <fieldset id="fsBicho"><legend>Bichinho (em cima da tampa)</legend>
+    <div class="row">
+      <select id="animal">
+        <option value="bear">Ursinho</option>
+        <option value="bearBow">Ursinha com laço</option>
+        <option value="bunny">Coelhinho</option>
+        <option value="cat">Gatinho</option>
+        <option value="elephant">Elefantinho</option>
+        <option value="file">Meu próprio modelo (STL ou 3MF)…</option>
+        <option value="none">Nenhum</option>
+      </select>
+    </div>
+    <div class="check"><input type="checkbox" id="conOn" checked><label for="conOn">Encaixe do bichinho na tampa</label></div>
+    <div class="row" id="conModeRow"><label>Tipo de encaixe</label>
+      <select id="conMode">
+        <option value="loose">Pino solto — furo na tampa e no bichinho</option>
+        <option value="fixed">Pino preso no bichinho — furo só na tampa</option>
+      </select>
+      <div class="hint" id="conStatus"></div>
+    </div>
+    <div class="row" id="fileRow">
+      <input type="file" id="modelFile" accept=".stl,.3mf">
+      <div id="fileStatus">3MF: as cores dos filamentos/pintura do arquivo são mantidas.</div>
+      <div id="swatches"></div>
+    </div>
+  </fieldset>
+
+  <fieldset><legend>Cores / visualização</legend>
+    <div class="check"><input type="checkbox" id="explode"><label for="explode">Afastar a tampa</label></div>
+    <div class="colors">
+      <label>Pote <input type="color" id="cPot" value="#f3f0ea"></label>
+      <label>Tampa <input type="color" id="cLid" value="#7d9283"></label>
+      <label>Placa <input type="color" id="cPlaque" value="#7d9283"></label>
+      <label>Nome <input type="color" id="cText" value="#2f3a33"></label>
+      <label>Bicho <input type="color" id="cAnimal" value="#c9a27a"></label>
+      <label>Laço <input type="color" id="cAccent" value="#f1a7bd"></label>
+    </div>
+    <div class="check" style="margin-top:8px"><input type="checkbox" id="ownColors"><label for="ownColors">Cores diferentes só neste pote</label></div>
+    <button id="allKitColors" class="wide1" style="font-size:12px">Usar as cores do kit em todos os potes</button>
+    <div class="hint" id="colorHint" style="margin-top:0">As cores valem pra todos os potes do kit.</div>
+  </fieldset>
+
+  <fieldset><legend>Baixar</legend>
+    <div class="exports">
+      <button class="primary wide" id="ex3mf">3MF colorido do kit inteiro</button>
+      <button class="primary" id="exPot">Pote STL</button>
+      <button class="primary" id="exPlaque">Plaquinha STL</button>
+      <button class="primary" id="exLid">Tampa STL</button>
+      <button class="primary" id="exAnimal">Bichinho STL</button>
+      <button class="primary" id="exPin">Pino STL</button>
+      <button id="exLidAnimal">Tampa + bichinho STL</button>
+      <button class="primary wide" id="exTray">Bandeja STL</button>
+    </div>
+    <div class="hint">Os botões STL baixam as peças do pote selecionado. O 3MF traz pote, tampa e bichinho como objetos separados; cada cor vira uma “parte” já com o filamento atribuído (Bambu/Orca). No PrusaSlicer as partes vêm separadas, é só escolher o extrusor de cada uma.<br>“Tampa” sai de cabeça pra baixo (sem suporte). O bichinho pode ser impresso separado e colado.</div>
+  </fieldset>
+</div>
+<div id="stage"><div id="info"></div></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { FontLoader, Font } from 'three/addons/loaders/FontLoader.js';
+import { TTFLoader } from 'three/addons/loaders/TTFLoader.js';
+import { TextGeometry } from 'three/addons/geometries/TextGeometry.js';
+import { zipSync, unzipSync, strToU8 } from 'three/addons/libs/fflate.module.js';
+
+// ---------------- parâmetros ----------------
+const PARAMS = [
+  { fs:'fsPote', id:'diam',   label:'Diâmetro externo', unit:'mm', min:30, max:250, step:1,   val:80 },
+  { fs:'fsPote', id:'height', label:'Altura',           unit:'mm', min:15, max:250, step:1,   val:70 },
+  { fs:'fsPote', id:'wall',   label:'Parede',           unit:'mm', min:1,  max:6,   step:0.1, val:2 },
+  { fs:'fsPote', id:'floor',  label:'Fundo',            unit:'mm', min:0.8,max:6,   step:0.1, val:2 },
+  { fs:'fsCanelado', id:'pitch', label:'Largura de cada gomo', unit:'mm', min:2, max:12, step:0.1, val:4.5 },
+  { fs:'fsCanelado', id:'depth', label:'Profundidade do gomo', unit:'mm', min:0.3, max:4, step:0.1, val:1.4 },
+  { fs:'fsPlaca', id:'fontSize', label:'Tamanho da letra', unit:'mm', min:4, max:40, step:0.5, val:9 },
+  { fs:'fsPlaca', id:'pad',      label:'Margem da placa',  unit:'mm', min:1, max:12, step:0.5, val:3.5 },
+  { fs:'fsPlaca', id:'corner',   label:'Canto arredondado', unit:'mm', min:0, max:10, step:0.5, val:2 },
+  { fs:'fsPlaca', id:'plaqT',    label:'Espessura da placa', unit:'mm', min:0.6, max:4, step:0.1, val:1.2 },
+  { fs:'fsPlaca', id:'relief',   label:'Relevo do nome',   unit:'mm', min:0.2, max:3, step:0.1, val:0.8 },
+  { fs:'fsPlaca', id:'plY',      label:'Altura no pote',   unit:'%',  min:10, max:90, step:1, val:45 },
+  { fs:'fsPlaca', id:'plAng',    label:'Posição ao redor', unit:'°',  min:-180, max:180, step:1, val:0 },
+  { fs:'fsPlacaSep', id:'plPocket', label:'Profundidade do rebaixo no pote', unit:'mm', min:0.4, max:3, step:0.1, val:1 },
+  { fs:'fsPlacaSep', id:'plClr',    label:'Folga do encaixe da placa', unit:'mm', min:0, max:0.8, step:0.05, val:0.25 },
+  { fs:'fsTampa', id:'lidT',   label:'Espessura',          unit:'mm', min:3, max:20, step:0.5, val:8 },
+  { fs:'fsTampa', id:'over',   label:'Aba além do pote',   unit:'mm', min:0, max:10, step:0.5, val:1.5 },
+  { fs:'fsTampa', id:'fillet', label:'Arredondado da borda', unit:'mm', min:0, max:6, step:0.5, val:2.5 },
+  { fs:'fsTampa', id:'plugH',  label:'Altura do encaixe',  unit:'mm', min:2, max:20, step:0.5, val:6 },
+  { fs:'fsTampa', id:'clear',  label:'Folga do encaixe',   unit:'mm', min:0, max:1.2, step:0.05, val:0.3 },
+  { fs:'fsBicho', id:'animalH', label:'Altura do bichinho', unit:'mm', min:10, max:100, step:1, val:32 },
+  { fs:'fsBicho', id:'pinD',  label:'Diâmetro do pino',       unit:'mm', min:2, max:10, step:0.5, val:5 },
+  { fs:'fsBicho', id:'pinL',  label:'Profundidade de cada furo', unit:'mm', min:2, max:10, step:0.5, val:4 },
+  { fs:'fsBicho', id:'pinClr',label:'Folga do pino',          unit:'mm', min:0, max:0.6, step:0.05, val:0.2 },
+  { fs:'fsKitItem', id:'dx', label:'Mover pro lado (pote selecionado)', unit:'mm', min:-200, max:200, step:1, val:0 },
+  { fs:'fsKitItem', id:'dz', label:'Mover pra frente / trás', unit:'mm', min:-200, max:200, step:1, val:0 },
+  { fs:'fsTray', kit:true, id:'gap',        label:'Espaço entre os potes', unit:'mm', min:0, max:60, step:1, val:8 },
+  { fs:'fsTray', kit:true, id:'trayMargin', label:'Borda ao redor dos potes', unit:'mm', min:2, max:60, step:0.5, val:6 },
+  { fs:'fsTray', kit:true, id:'trayW',      label:'Largura da bandeja',    unit:'mm', min:40, max:400, step:1, val:200 },
+  { fs:'fsTray', kit:true, id:'trayD',      label:'Profundidade da bandeja', unit:'mm', min:40, max:400, step:1, val:120 },
+  { fs:'fsTray', kit:true, id:'trayCorner', label:'Canto arredondado',     unit:'mm', min:0, max:100, step:1, val:20 },
+  { fs:'fsTray', kit:true, id:'trayDX',     label:'Mover bandeja pro lado', unit:'mm', min:-150, max:150, step:1, val:0 },
+  { fs:'fsTray', kit:true, id:'trayDZ',     label:'Mover bandeja frente/trás', unit:'mm', min:-150, max:150, step:1, val:0 },
+  { fs:'fsTray', kit:true, id:'trayBase',   label:'Espessura do fundo',    unit:'mm', min:1.5, max:10, step:0.5, val:3 },
+  { fs:'fsTray', kit:true, id:'trayRim',    label:'Altura da parede (0 = só a base)', unit:'mm', min:0, max:80, step:0.5, val:12 },
+  { fs:'fsTray', kit:true, id:'trayWall',   label:'Espessura da parede',   unit:'mm', min:1.2, max:6, step:0.1, val:2 },
+  { fs:'fsTray', kit:true, id:'trayPocket', label:'Profundidade dos encaixes', unit:'mm', min:0, max:15, step:0.5, val:3 },
+  { fs:'fsTray', kit:true, id:'trayClr',    label:'Folga dos encaixes',    unit:'mm', min:0, max:2, step:0.1, val:0.5 },
+];
+const PRESETS = {
+  P: { diam:60,  height:50, lidT:6, animalH:24, fontSize:7 },
+  M: { diam:80,  height:70, lidT:8, animalH:32, fontSize:9 },
+  G: { diam:110, height:95, lidT:9, animalH:40, fontSize:12 },
+};
+const $ = id => document.getElementById(id);
+const ITEM_SELECTS = ['style', 'animal', 'plFont', 'conMode'], ITEM_CHECKS = ['hasLid', 'plOn', 'conOn', 'plSep'];
+const ITEM_COLORS = ['cPot', 'cLid', 'cPlaque', 'cText', 'cAnimal', 'cAccent'];
+const DEFAULT_FILE_MSG = '3MF: as cores dos filamentos/pintura do arquivo são mantidas.';
+
+let items = [], active = 0, needFit = true;
+let kitColors = {};   // cores do kit (todos os potes, menos os com cores próprias)
+let autoTimer = null, autoReady = false;   // autosalvamento
+
+for (const p of PARAMS) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.innerHTML = `<label><span>${p.label}</span><span style="color:var(--mut)">${p.unit}</span></label>
+    <div class="ctl"><input type="range" id="${p.id}_r" min="${p.min}" max="${p.max}" step="${p.step}" value="${p.val}">
+    <input type="number" id="${p.id}" min="${p.min}" max="${p.max}" step="${p.step}" value="${p.val}"></div>`;
+  row.id = 'row_' + p.id;
+  $(p.fs).appendChild(row);
+  const r = row.querySelector('input[type=range]'), n = row.querySelector('input[type=number]');
+  r.addEventListener('input', () => { n.value = r.value; changed(p.kit); });
+  n.addEventListener('input', () => { r.value = n.value; changed(p.kit); });
+}
+function changed(kit) {
+  if (!kit && items[active]) Object.assign(items[active], readItem());
+  if (kit) refreshTrayRows();
+  schedule();
+}
+function setParam(id, v) { $(id).value = v; $(id + '_r').value = v; }
+function numOf(p) { const v = parseFloat($(p.id).value); return Math.min(p.max, Math.max(p.min, isNaN(v) ? p.val : v)); }
+function readItem() {
+  const o = {};
+  for (const p of PARAMS) if (!p.kit) o[p.id] = numOf(p);
+  for (const id of ITEM_SELECTS) o[id] = $(id).value;
+  for (const id of ITEM_CHECKS) o[id] = $(id).checked;
+  o.ownColors = $('ownColors').checked;
+  if (o.ownColors) for (const id of ITEM_COLORS) o[id] = $(id).value;
+  o.text = $('plText').value;
+  o.font = o.plFont;
+  return o;
+}
+function writeItem(it) {
+  for (const p of PARAMS) if (!p.kit && it[p.id] !== undefined) setParam(p.id, it[p.id]);
+  for (const id of ITEM_SELECTS) $(id).value = it[id];
+  for (const id of ITEM_CHECKS) $(id).checked = it[id];
+  const ec = effColors(it);
+  for (const id of ITEM_COLORS) $(id).value = ec[id];
+  $('ownColors').checked = !!it.ownColors;
+  colorHintUpd();
+  $('plText').value = it.text;
+  $('fileStatus').textContent = it.fileMsg || DEFAULT_FILE_MSG;
+  $('swatches').innerHTML = it.swatches || '';
+  refreshVis();
+}
+function readKit() {
+  const o = {};
+  for (const p of PARAMS) if (p.kit) o[p.id] = numOf(p);
+  o.explode = $('explode').checked;
+  o.trayOn = $('trayOn').checked;
+  o.trayFluted = $('trayFluted').checked;
+  o.trayPockets = $('trayPockets').checked;
+  o.trayShape = $('trayShape').value;
+  o.cTray = $('cTray').value;
+  o.arrange = $('arrange').value;
+  o.colors = { ...kitColors };
+  return o;
+}
+function refreshVis() {
+  $('fileRow').style.display = $('animal').value === 'file' ? 'block' : 'none';
+  $('fontRow').style.display = $('plFont').value === 'ttf' ? 'block' : 'none';
+  $('fsPlacaSep').style.display = $('plSep').checked ? '' : 'none';
+  const con = $('conOn').checked && $('animal').value !== 'none';
+  for (const id of ['conModeRow', 'row_pinD', 'row_pinL', 'row_pinClr']) $(id).style.display = con ? '' : 'none';
+}
+function renderTabs() {
+  $('tabs').innerHTML = items.map((it, k) =>
+    `<button class="tab${k === active ? ' on' : ''}" data-k="${k}"><i style="background:${effColors(it).cPot}"></i>Pote ${k + 1}${it.ownColors ? ' <small title="cores próprias">★</small>' : ''}</button>`).join('');
+  $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => select(+b.dataset.k));
+  $('kitDel').disabled = items.length < 2;
+}
+function select(k) {
+  active = k;
+  writeItem(items[k]);
+  renderTabs();
+  schedule();
+}
+
+document.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => {
+  const pr = PRESETS[b.dataset.preset];
+  for (const k in pr) setParam(k, pr[k]);
+  needFit = true; changed(false);
+}));
+[...ITEM_SELECTS, ...ITEM_CHECKS].forEach(id => $(id).addEventListener('change', () => { refreshVis(); changed(false); }));
+$('plText').addEventListener('input', () => changed(false));
+function effColors(it) {
+  const o = {};
+  for (const id of ITEM_COLORS) o[id] = (it.ownColors && it[id]) || kitColors[id] || $(id).value;
+  return o;
+}
+function colorHintUpd() {
+  $('colorHint').textContent = $('ownColors').checked ? `Estas cores valem só pro Pote ${active + 1}.` : 'As cores valem pra todos os potes do kit (menos os marcados com cores próprias).';
+}
+ITEM_COLORS.forEach(id => $(id).addEventListener('input', () => {
+  if (!$('ownColors').checked) kitColors[id] = $(id).value;
+  changed(false); renderTabs();
+}));
+$('ownColors').addEventListener('change', () => {
+  const it = items[active];
+  if ($('ownColors').checked) { for (const id of ITEM_COLORS) it[id] = $(id).value; }   // começa com as cores atuais
+  it.ownColors = $('ownColors').checked;
+  writeItem(it);
+  changed(false); renderTabs();
+});
+['explode', 'trayOn', 'trayFluted', 'trayPockets'].forEach(id => $(id).addEventListener('change', () => { refreshTrayRows(); needFit = true; schedule(); }));
+$('trayShape').addEventListener('change', () => {
+  // ao sair do automático, começa com o tamanho que a bandeja tinha
+  if (prevShape === 'auto' && $('trayShape').value !== 'auto' && lastTray) { setParam('trayW', Math.round(lastTray.w)); setParam('trayD', Math.round(lastTray.d)); }
+  prevShape = $('trayShape').value;
+  refreshTrayRows(); needFit = true; schedule();
+});
+function refreshTrayRows() {
+  const on = $('trayOn').checked, sh = $('trayShape').value, pk = $('trayPockets').checked;
+  const show = (id, v) => { $(id).style.display = v ? '' : 'none'; };
+  ['trayShapeRow', 'row_trayBase', 'row_trayRim', 'row_gap'].forEach(id => show(id, on || id === 'row_gap'));
+  show('row_trayWall', on && +$('trayRim').value > 0);
+  show('row_trayMargin', on && sh === 'auto');
+  ['row_trayW', 'row_trayD', 'row_trayDX', 'row_trayDZ'].forEach(id => show(id, on && sh !== 'auto'));
+  show('row_trayCorner', on && sh === 'rect');
+  ['row_trayPocket', 'row_trayClr'].forEach(id => show(id, on && pk));
+  $('trayFluted').parentElement.style.display = on ? '' : 'none';
+  $('trayPockets').parentElement.style.display = on ? '' : 'none';
+  $('cTray').parentElement.style.display = on ? '' : 'none';
+}
+let lastTray = null, prevShape = 'auto';
+$('cTray').addEventListener('input', schedule);
+$('allKitColors').onclick = () => {
+  items.forEach(it => { it.ownColors = false; });
+  writeItem(items[active]); renderTabs(); schedule();
+};
+function arrangeUpd() {
+  const man = $('arrange').value === 'manual';
+  $('manualHint').style.display = man ? '' : 'none';
+  $('fsKitItem').style.display = man ? 'none' : '';
+}
+let prevArrange = 'auto';
+$('arrange').addEventListener('change', () => {
+  const kit = readKit();
+  if (kit.arrange === 'manual') {
+    // começa de onde os potes estão agora
+    const pos = layout({ ...kit, arrange: prevArrange });
+    items.forEach((it, k) => { it.mx = pos[k].x; it.mz = pos[k].z; });
+  }
+  // o ajuste fino era relativo ao outro modo: começa do zero
+  items.forEach(it => { it.dx = 0; it.dz = 0; });
+  setParam('dx', 0); setParam('dz', 0);
+  prevArrange = kit.arrange;
+  arrangeUpd();
+  needFit = true; schedule();
+});
+
+$('kitAdd').onclick = () => {
+  const src = items[active];
+  items.push({ ...src, dx: 0, dz: 0, mx: undefined, mz: undefined, diam: Math.max(40, Math.round(src.diam * 0.8)), height: Math.round(src.height * 0.85) });
+  needFit = true;
+  select(items.length - 1);
+};
+$('kitDel').onclick = () => {
+  if (items.length < 2) return;
+  items.splice(active, 1);
+  needFit = true;
+  select(Math.min(active, items.length - 1));
+};
+$('kitPhoto').onclick = () => {
+  const D = { ...DEFAULT_ITEM, uploaded: null, fileMsg: '', swatches: '' };
+  items = [
+    { ...D, diam: 76, height: 50, lidT: 7, animal: 'bear', animalH: 26, plOn: false },
+    { ...D, diam: 60, height: 80, lidT: 7, animal: 'bearBow', animalH: 24, plOn: false, ...effColors({}), ownColors: true, cPot: '#7d9283', cLid: '#7d9283' },
+    { ...D, diam: 80, height: 72, animal: 'bear', animalH: 28, plOn: true, text: 'Julia', fontSize: 9 },
+  ];
+  $('trayOn').checked = true; $('arrange').value = 'auto';
+  refreshTrayRows();
+  needFit = true;
+  select(2);
+};
+
+// ---------------- utilitários de geometria ----------------
+function mk(pos, idx) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  if (idx) g.setIndex(idx);
+  return g;
+}
+function signedVolume(geos) {
+  let v = 0;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), t = new THREE.Vector3();
+  for (const g of geos) {
+    const p = g.attributes.position, idx = g.index;
+    const cnt = idx ? idx.count : p.count;
+    for (let i = 0; i < cnt; i += 3) {
+      const ia = idx ? idx.getX(i) : i, ib = idx ? idx.getX(i+1) : i+1, ic = idx ? idx.getX(i+2) : i+2;
+      a.fromBufferAttribute(p, ia); b.fromBufferAttribute(p, ib); c.fromBufferAttribute(p, ic);
+      v += a.dot(t.crossVectors(b, c));
+    }
+  }
+  return v / 6;
+}
+function flip(g) {
+  if (g.index) {
+    const ix = g.index.array;
+    for (let i = 0; i < ix.length; i += 3) { const t = ix[i+1]; ix[i+1] = ix[i+2]; ix[i+2] = t; }
+    g.index.needsUpdate = true;
+  } else {
+    const p = g.attributes.position.array;
+    for (let i = 0; i < p.length; i += 9) for (let k = 0; k < 3; k++) { const t = p[i+3+k]; p[i+3+k] = p[i+6+k]; p[i+6+k] = t; }
+    g.attributes.position.needsUpdate = true;
+  }
+}
+function outward(geos) {
+  const arr = Array.isArray(geos) ? geos : [geos];
+  if (signedVolume(arr) < 0) arr.forEach(flip);
+  arr.forEach(g => { g.deleteAttribute('normal'); g.computeVertexNormals(); });
+  return geos;
+}
+
+// ---------------- pote canelado ----------------
+function fluteInfo(p) {
+  const Rmax = p.diam / 2;
+  const Rb = Rmax - p.depth;
+  const n = Math.max(6, Math.round(2 * Math.PI * Rb / p.pitch));
+  const Ri = Rb - p.wall;
+  return { Rmax, Rb, n, Ri };
+}
+// pocket (opcional): rebaixo pra plaquinha { c: ângulo do centro, a: meia-abertura, y1, y2, Rf: raio do fundo }
+function buildPot(p, pocket = null) {
+  const { Rb, n, Ri } = fluteInfo(p);
+  const SEG = 12, N = n * SEG, step = Math.PI * 2 / N;
+  const H = p.height, F = Math.min(p.floor, H - 1);
+  const roA = ang => {
+    let s = (ang / (Math.PI * 2) * n) % 1; if (s < 0) s += 1;
+    const u = s * 2 - 1, h = Math.sqrt(Math.max(0, 1 - u * u));
+    return p.style === 'ribs' ? Rb + p.depth * h : Rb + p.depth * (1 - h);
+  };
+  // colunas (ângulos) e linhas (alturas); no rebaixo, colunas/linhas duplicadas formam as paredes retas
+  let shift = 0, cols = [], rows = [{ y: 0, in: false }, { y: H, in: false }];
+  if (pocket) {
+    shift = Math.round((pocket.c - Math.PI) / step) * step;
+    const lo = pocket.c - pocket.a - shift, hi = pocket.c + pocket.a - shift;
+    for (let i = 0; i < N; i++) { const t = i * step; if (Math.abs(t - lo) > 1e-7 && Math.abs(t - hi) > 1e-7) cols.push({ t, in: t > lo && t < hi, k: 0 }); }
+    cols.push({ t: lo, in: false, k: 0 }, { t: lo, in: true, k: 1 }, { t: hi, in: true, k: 0 }, { t: hi, in: false, k: 1 });
+    cols.sort((u, v) => u.t - v.t || u.k - v.k);
+    rows = [{ y: 0, in: false }, { y: pocket.y1, in: false }, { y: pocket.y1, in: true }, { y: pocket.y2, in: true }, { y: pocket.y2, in: false }, { y: H, in: false }];
+  } else for (let i = 0; i < N; i++) cols.push({ t: i * step, in: false });
+  const M = cols.length;
+  const ring = (rf, y, arr) => { for (const c of cols) { const a = c.t + shift, r = rf(c, a); arr.push(r * Math.cos(a), y, r * Math.sin(a)); } };
+  const roC = (c, a) => roA(a);
+
+  let pos = [], idx = [];
+  for (const r of rows) ring((c, a) => (c.in && r.in) ? pocket.Rf : roA(a), r.y, pos);
+  for (let ri = 0; ri < rows.length - 1; ri++) for (let i = 0; i < M; i++) {
+    const j = (i + 1) % M, a = ri * M + i, b = ri * M + j, c = (ri + 1) * M + j, d = (ri + 1) * M + i;
+    idx.push(a, c, b, a, d, c);
+  }
+  const outer = mk(pos, idx);
+  pos = []; idx = [];
+  ring(() => Ri, F, pos); ring(() => Ri, H, pos);
+  for (let i = 0; i < M; i++) { const j = (i + 1) % M, a = i, b = j, c = M + j, d = M + i; idx.push(a, b, c, a, c, d); }
+  const inner = mk(pos, idx);
+  pos = []; idx = [];
+  ring(roC, H, pos); ring(() => Ri, H, pos);
+  for (let i = 0; i < M; i++) { const j = (i + 1) % M, o0 = i, o1 = j, i0 = M + i, i1 = M + j; idx.push(o0, i1, o1, o0, i0, i1); }
+  const rim = mk(pos, idx);
+  pos = [0, F, 0]; idx = [];
+  ring(() => Ri, F, pos);
+  for (let i = 0; i < M; i++) idx.push(0, 1 + (i + 1) % M, 1 + i);
+  const floorIn = mk(pos, idx);
+  pos = [0, 0, 0]; idx = [];
+  ring(roC, 0, pos);
+  for (let i = 0; i < M; i++) idx.push(0, 1 + i, 1 + (i + 1) % M);
+  const base = mk(pos, idx);
+
+  const parts = [outer, inner, rim, floorIn, base];
+  outward(parts);
+  return parts;
+}
+
+// ---------------- plaquinha ----------------
+const FONT_URLS = {
+  gentilis:   'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/fonts/gentilis_bold.typeface.json',
+  optimer:    'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/fonts/optimer_bold.typeface.json',
+  droidserif: 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/fonts/droid/droid_serif_bold.typeface.json',
+  helvetiker: 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/fonts/helvetiker_bold.typeface.json',
+};
+const fonts = {}, fontLoading = {};
+let fontFile = null;   // fonte .ttf/.otf do usuário (vai junto no projeto salvo)
+function getFont(key) {
+  if (fonts[key]) return fonts[key];
+  if (key !== 'ttf' && !fontLoading[key]) {
+    fontLoading[key] = true;
+    new FontLoader().load(FONT_URLS[key], f => { fonts[key] = f; schedule(); });
+  }
+  return null;
+}
+$('fontFile').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  f.arrayBuffer().then(buf => { fontFile = { name: f.name, buf }; fonts.ttf = new Font(new TTFLoader().parse(buf)); schedule(); });
+});
+
+// placa retangular de cantos arredondados; frente em +z (local), fundo em zb
+function plaqueSolid(w, h, rc, zb, zf) {
+  const M = Math.max(24, Math.ceil(w / 0.4));
+  const yt = x => {
+    const e = Math.abs(x) - (w / 2 - rc);
+    return e > 0 ? h / 2 - rc + Math.sqrt(Math.max(0, rc * rc - e * e)) : h / 2;
+  };
+  const pos = [], idx = [];
+  for (let i = 0; i <= M; i++) {
+    const x = -w / 2 + (i / M) * w, y = yt(x);
+    pos.push(x, y, zf,  x, -y, zf,  x, y, zb,  x, -y, zb);  // FT FB BT BB
+  }
+  const FT = i => 4 * i, FB = i => 4 * i + 1, BT = i => 4 * i + 2, BB = i => 4 * i + 3;
+  for (let i = 0; i < M; i++) {
+    const j = i + 1;
+    idx.push(FB(i), FB(j), FT(j),  FB(i), FT(j), FT(i));     // frente
+    idx.push(BB(i), BT(j), BB(j),  BB(i), BT(i), BT(j));     // fundo
+    idx.push(FT(i), FT(j), BT(j),  FT(i), BT(j), BT(i));     // topo
+    idx.push(FB(i), BB(j), FB(j),  FB(i), BB(i), BB(j));     // baixo
+  }
+  idx.push(FB(0), FT(0), BT(0),  FB(0), BT(0), BB(0));
+  idx.push(FB(M), BT(M), FT(M),  FB(M), BB(M), BT(M));
+  const g = mk(pos, idx).toNonIndexed();
+  if (signedVolume([g]) < 0) flip(g);
+  return g;
+}
+// enrola a geometria local (x = arco, z = radial) em volta do cilindro
+function bend(g, R0, ang, yc) {
+  const a = g.attributes.position;
+  for (let i = 0; i < a.count; i++) {
+    const x = a.getX(i), y = a.getY(i), z = a.getZ(i);
+    const th = x / R0 + ang, r = R0 + z;
+    a.setXYZ(i, r * Math.sin(th), y + yc, r * Math.cos(th));
+  }
+  a.needsUpdate = true;
+  g.deleteAttribute('normal');
+  g.computeVertexNormals();
+}
+// Monta o texto em 3D letra por letra. Em cada letra, o maior contorno define o sentido das partes
+// cheias; contornos no sentido oposto são furos e vão pra parte cheia menor que os contém.
+// Assim funciona com fontes TTF e OTF e com fontes cursivas de contornos sobrepostos.
+function pointInPoly(pt, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i], b = poly[j];
+    if ((a.y > pt.y) !== (b.y > pt.y) && pt.x < (b.x - a.x) * (pt.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+function textGeometry(font, text, size, depth) {
+  const data = font.data, scale = size / data.resolution;
+  const lineH = (data.boundingBox.yMax - data.boundingBox.yMin + (data.underlineThickness || 0)) * scale;
+  const shapes = [];
+  let ox = 0, oy = 0;
+  for (const ch of Array.from(text)) {
+    if (ch === '\n') { ox = 0; oy -= lineH; continue; }
+    const g = data.glyphs[ch] || data.glyphs['?'];
+    if (!g) continue;
+    if (g.o) {
+      const path = new THREE.ShapePath();
+      const o = g._cachedOutline || (g._cachedOutline = g.o.split(' '));
+      const X = v => +v * scale + ox, Y = v => +v * scale + oy;
+      for (let i = 0; i < o.length;) {
+        const act = o[i++];
+        if (act === 'm') { const x = X(o[i++]), y = Y(o[i++]); path.moveTo(x, y); }
+        else if (act === 'l') { const x = X(o[i++]), y = Y(o[i++]); path.lineTo(x, y); }
+        else if (act === 'q') { const x = X(o[i++]), y = Y(o[i++]), c1x = X(o[i++]), c1y = Y(o[i++]); path.quadraticCurveTo(c1x, c1y, x, y); }
+        else if (act === 'b') { const x = X(o[i++]), y = Y(o[i++]), c1x = X(o[i++]), c1y = Y(o[i++]), c2x = X(o[i++]), c2y = Y(o[i++]); path.bezierCurveTo(c1x, c1y, c2x, c2y, x, y); }
+      }
+      const contours = [];
+      for (const sp of path.subPaths) {
+        let pts = sp.getPoints(10);
+        if (pts.length > 2 && pts[0].distanceTo(pts[pts.length - 1]) < 1e-6) pts = pts.slice(0, -1);
+        if (pts.length < 3) continue;
+        const area = THREE.ShapeUtils.area(pts);
+        if (Math.abs(area) < 1e-4) continue;
+        contours.push({ pts, area });
+      }
+      if (contours.length) {
+        const big = contours.reduce((a, b) => Math.abs(b.area) > Math.abs(a.area) ? b : a);
+        const sgn = Math.sign(big.area);
+        const outers = contours.filter(c => Math.sign(c.area) === sgn).map(c => ({ ...c, holes: [] }));
+        for (const h of contours.filter(c => Math.sign(c.area) !== sgn)) {
+          let best = null;
+          for (const ot of outers) if (Math.abs(ot.area) > Math.abs(h.area) && pointInPoly(h.pts[0], ot.pts) && (!best || Math.abs(ot.area) < Math.abs(best.area))) best = ot;
+          if (best) best.holes.push(h);
+        }
+        for (const ot of outers) {
+          // contorno anti-horário, furos horários (o ExtrudeGeometry acerta o resto)
+          const sh = new THREE.Shape(ot.area > 0 ? ot.pts : ot.pts.slice().reverse());
+          for (const h of ot.holes) sh.holes.push(new THREE.Path(h.area < 0 ? h.pts : h.pts.slice().reverse()));
+          shapes.push(sh);
+        }
+      }
+    }
+    ox += (g.ha || 0) * scale;
+  }
+  return new THREE.ExtrudeGeometry(shapes, { depth, bevelEnabled: false });
+}
+
+function buildPlaque(p) {
+  if (!p.plOn || !p.text.trim()) return { msg: '' };
+  const font = getFont(p.font);
+  if (!font) return { msg: p.font === 'ttf' ? 'Escolha um arquivo de fonte .ttf.' : 'Carregando fonte…' };
+  const { Rmax } = fluteInfo(p);
+  const tg = textGeometry(font, p.text, p.fontSize, p.relief + 0.4);
+  tg.computeBoundingBox();
+  const bb = tg.boundingBox;
+  if (!isFinite(bb.max.x)) return { msg: 'A fonte não tem essas letras.' };
+  const tw = bb.max.x - bb.min.x, th = bb.max.y - bb.min.y;
+  tg.translate(-(bb.max.x + bb.min.x) / 2, -(bb.max.y + bb.min.y) / 2, p.plaqT - 0.4);
+  const w = tw + 2 * p.pad, h = th + 1.6 * p.pad;
+  let msg = '';
+  if (w > Math.PI * Rmax) msg = 'A plaquinha está maior que meia volta do pote — diminua a letra.';
+  if (h > p.height - 2) msg = 'A plaquinha está mais alta que o pote — diminua a letra.';
+  const rc = Math.max(0, Math.min(p.corner, h / 2 - 0.01, w / 2 - 0.01));
+  const ang = p.plAng * Math.PI / 180;
+  let pocket = null, zb = -(p.depth + 0.3);
+  const { Rb, Ri } = fluteInfo(p);
+  const cl = p.plSep ? p.plClr : 0;
+  const yc = Math.min(p.height - h / 2 - cl - 1, Math.max(h / 2 + cl + 1, p.height * p.plY / 100));
+  if (p.plSep) {
+    // rebaixo na parede: fundo em Rf, deixando pelo menos 1 mm de parede
+    const Rf = Math.max(Ri + 1, Rb - p.plPocket);
+    if (Rf < Rb - 0.2) {
+      zb = Rf - Rmax;   // fundo da placa encosta no fundo do rebaixo
+      pocket = { c: Math.PI / 2 - ang, a: (w / 2) / Rmax + cl / Rf, y1: yc - h / 2 - cl, y2: yc + h / 2 + cl, Rf, depth: Rb - Rf };
+    } else msg = msg || 'Parede fina demais pro encaixe da plaquinha — aumente a parede do pote.';
+  }
+  const pg = plaqueSolid(w, h, rc, zb, p.plaqT);
+  bend(pg, Rmax, ang, yc);
+  bend(tg, Rmax, ang, yc);
+  return { plaque: pg, text: tg, w, h, msg, pocket, ang, thick: p.plaqT - zb };
+}
+
+// ---------------- conector (pino) ----------------
+// furo na tampa + furo embaixo do bichinho com pino solto, ou pino já preso no bichinho.
+// Bichinhos do app: no centro. Modelo importado: procura onde a base é maciça (fileConn).
+const wantsConn = p => p.hasLid && p.conOn && p.animal !== 'none' && !(p.animal === 'file' && !p.uploaded);
+function connInfo(p) { return connFull(p).con; }
+function connFull(p) {
+  if (!wantsConn(p)) return { con: null, msg: '' };
+  if (p.animal === 'file') return fileConn(p);
+  const hr = Math.min(p.pinD / 2 + p.pinClr, 0.085 * p.animalH);   // raio do furo
+  const d = Math.min(p.pinL, p.lidT - 1.2, p.animalH * 0.35);       // profundidade de cada furo
+  return connOf(p, hr, d, 0, 0);
+}
+function connOf(p, hr, d, x, z) {
+  const r = hr - p.pinClr;                                          // raio do pino
+  if (r < 0.8 || d < 1) return { con: null, msg: 'Sem encaixe no bichinho: o pino ficaria fino ou curto demais. Aumente o bichinho ou a espessura da tampa.' };
+  return { con: { hr, r, d, L: 2 * d - 0.6, x, z, fixed: p.conMode === 'fixed' }, msg: '' };
+}
+function buildPin(c) {
+  const ch = Math.min(0.4, c.r * 0.3);
+  const pts = [[0, 0], [c.r - ch, 0], [c.r, ch], [c.r, c.L - ch], [c.r - ch, c.L], [0, c.L]].map(v => new THREE.Vector2(...v));
+  return outward([new THREE.LatheGeometry(pts, 48)]);
+}
+// pino preso: desce da base do bichinho (y = 0) e entra no corpo pra ficar bem unido
+function buildFixedPin(c) {
+  const ch = Math.min(0.4, c.r * 0.3), l = c.d - 0.3;
+  const pts = [[0, -l], [c.r - ch, -l], [c.r, -l + ch], [c.r, c.d], [0, c.d]].map(v => new THREE.Vector2(...v));
+  const g = new THREE.LatheGeometry(pts, 48); g.translate(c.x, 0, c.z);
+  return outward([g])[0];
+}
+
+// ---- encaixe em modelo importado
+let CSG = null, csgP = null, csgErr = '';
+function loadCSG() {
+  return csgP ??= import('https://cdn.jsdelivr.net/npm/three-bvh-csg@0.0.17/src/index.js')
+    .then(m => { CSG = m; csgErr = ''; }, e => { console.error(e); csgP = null; csgErr = 'Sem encaixe: não consegui carregar o módulo de corte (precisa de internet). Use o “pino preso no bichinho”.'; })
+    .then(() => schedule());
+}
+const connCache = new WeakMap();   // modelo importado -> Map(chave -> { con, msg, cut })
+let connWait = null, connForce = false;
+function fileConn(p) {
+  const loose = p.conMode !== 'fixed';
+  if (loose && !CSG) {
+    if (csgErr) return { con: null, msg: csgErr };
+    loadCSG(); return { con: null, msg: 'Preparando o encaixe…', busy: true };
+  }
+  const { Rmax } = fluteInfo(p), RL = Rmax + p.over;
+  const limit = RL - Math.min(p.fillet, p.lidT * 0.7, RL * 0.3) - 1;   // parte plana do topo da tampa
+  const key = [p.animalH, p.pinD, p.pinL, p.pinClr, p.lidT, limit.toFixed(2), loose].join('|');
+  let m = connCache.get(p.uploaded); if (!m) connCache.set(p.uploaded, m = new Map());
+  if (m.has(key)) return m.get(key);
+  // modelo pesado: espera parar de mexer nos controles antes de calcular
+  const tris = p.uploaded.reduce((n, u) => n + (u.g.index ? u.g.index.count : u.g.attributes.position.count) / 3, 0);
+  if (tris > 60000 && !connForce) {
+    clearTimeout(connWait);
+    connWait = setTimeout(() => { connWait = null; connForce = true; try { rebuild(); } finally { connForce = false; } }, 350);
+    return { con: null, msg: 'Calculando o encaixe…', busy: true };
+  }
+  let res;
+  try { res = makeFileConn(p, limit, loose); }
+  catch (e) { console.error(e); res = { con: null, msg: 'Sem encaixe: não consegui furar esse modelo. Use o “pino preso no bichinho”.' }; }
+  if (m.size > 5) m.delete(m.keys().next().value);
+  m.set(key, res);
+  return res;
+}
+function makeFileConn(p, limit, loose) {
+  // junta as partes (cores) numa malha só, já na escala final, com o índice da parte em cada triângulo
+  const geos = p.uploaded.map(u => u.g.index ? u.g.toNonIndexed() : u.g);
+  const box = new THREE.Box3();
+  geos.forEach(g => { g.computeBoundingBox(); box.union(g.boundingBox); });
+  const k = p.animalH / (box.max.y - box.min.y), cx = (box.max.x + box.min.x) / 2, cz = (box.max.z + box.min.z) / 2;
+  const F = geos.reduce((n, g) => n + g.attributes.position.count / 3, 0);
+  let pos = new Float32Array(F * 9), mat = new Uint8Array(F), o = 0;
+  geos.forEach((g, i) => {
+    const q = g.attributes.position.array;
+    mat.fill(i, o / 9, o / 9 + q.length / 9);
+    for (let j = 0; j < q.length; j += 3, o += 3) { pos[o] = (q[j] - cx) * k; pos[o + 1] = (q[j + 1] - box.min.y) * k; pos[o + 2] = (q[j + 2] - cz) * k; }
+  });
+  const vol0 = signedVolume([mk(pos)]);
+  if (vol0 < 0) for (let i = 0; i < pos.length; i += 9) for (let c = 0; c < 3; c++) { const t = pos[i + 3 + c]; pos[i + 3 + c] = pos[i + 6 + c]; pos[i + 6 + c] = t; }
+
+  const dMax = Math.min(p.pinL, p.lidT - 1.2, p.animalH * 0.35), want = p.pinD / 2 + p.pinClr;
+  let seat = null, d = dMax;
+  for (const q of [1, 0.75, 0.5]) {
+    d = dMax * q; if (d < 1) break;
+    const st = findSeat(pos, mat, d, want, limit);
+    if (st && (!seat || st.hr > seat.hr + 0.3)) seat = { ...st, d };
+    if (seat && seat.hr >= want - 0.01) break;
+  }
+  if (!seat || seat.hr - p.pinClr < 0.8)
+    return { con: null, msg: 'Sem encaixe: a base desse modelo é pequena, fina ou oca demais pro pino. Aumente o bichinho ou diminua a profundidade do furo.' };
+  const full = connOf(p, seat.hr, seat.d, seat.x, seat.z);
+  if (!full.con) return full;
+  full.con.part = seat.part;
+  if (!loose) return full;
+
+  // furo no modelo
+  const brush = (ps, id) => {
+    const g = mk(ps); g.computeVertexNormals();
+    g.setAttribute('matid', new THREE.BufferAttribute(id, 1));
+    const b = new CSG.Brush(g); b.updateMatrixWorld(); return b;
+  };
+  const ids = new Float32Array(F * 3); for (let f = 0; f < F; f++) ids.fill(mat[f], 3 * f, 3 * f + 3);
+  const y0 = -2, cyl = new THREE.CylinderGeometry(seat.hr, seat.hr, seat.d - y0, 48).translate(seat.x, (seat.d + y0) / 2, seat.z).toNonIndexed().attributes.position.array;
+  const ev = new CSG.Evaluator(); ev.attributes = ['position', 'normal', 'matid']; ev.useGroups = false;
+  let rg = ev.evaluate(brush(pos, ids), brush(cyl, new Float32Array(cyl.length / 3).fill(seat.part)), CSG.SUBTRACTION).geometry;
+  if (rg.index) rg = rg.toNonIndexed();
+  const rp = new Float32Array(rg.attributes.position.array), rm = rg.attributes.matid.array;
+  const nm = new Uint8Array(rp.length / 9); for (let f = 0; f < nm.length; f++) nm[f] = Math.round(rm[3 * f]);
+  const gone = Math.abs(vol0) - signedVolume([mk(rp)]), expect = Math.PI * seat.hr ** 2 * seat.d;
+  if (!(gone > expect * 0.5 && gone < expect * 2.5))
+    return { con: null, msg: 'Sem encaixe: a malha desse modelo tem buracos e o furo saiu errado. Use o “pino preso no bichinho”.' };
+  const fx = closeSeams(rp, nm, seat, pos);
+  full.cut = p.uploaded.map((u, i) => {
+    let n = 0; for (const v of fx.mat) if (v === i) n++;
+    const out = new Float32Array(n * 9); let w = 0;
+    for (let f = 0; f < fx.mat.length; f++) if (fx.mat[f] === i) { out.set(fx.pos.subarray(9 * f, 9 * f + 9), w); w += 9; }
+    return out;
+  });
+  return full;
+}
+// procura o ponto da base onde o pino cabe com o modelo maciço em volta (o mais perto do centro)
+function findSeat(pos, mat, d, want, limit) {
+  let R = 0; for (let i = 0; i < pos.length; i += 3) R = Math.max(R, Math.abs(pos[i]), Math.abs(pos[i + 2]));
+  R = Math.min(R, limit) + 0.5;
+  const step = Math.max(0.2, R / 120), N = Math.ceil(2 * R / step) + 1, org = -R + step * 0.0137, need = d + 0.8;
+  const hits = new Array(N * N);
+  for (let t = 0; t < pos.length; t += 9) {
+    const ay = pos[t + 1], by = pos[t + 4], cy = pos[t + 7]; if (Math.min(ay, by, cy) > need) continue;
+    const ax = pos[t], az = pos[t + 2], bx = pos[t + 3], bz = pos[t + 5], qx = pos[t + 6], qz = pos[t + 8];
+    const D = (bz - az) * (qx - ax) - (bx - ax) * (qz - az);   // componente Y da normal
+    if (Math.abs(D) < 1e-12) continue;
+    const i0 = Math.max(0, Math.ceil((Math.min(ax, bx, qx) - org) / step)), i1 = Math.min(N - 1, Math.floor((Math.max(ax, bx, qx) - org) / step));
+    const j0 = Math.max(0, Math.ceil((Math.min(az, bz, qz) - org) / step)), j1 = Math.min(N - 1, Math.floor((Math.max(az, bz, qz) - org) / step));
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const x = org + i * step, z = org + j * step;
+      const u = ((z - az) * (qx - ax) - (x - ax) * (qz - az)) / D, v = ((bz - az) * (x - ax) - (bx - ax) * (z - az)) / D;
+      if (u < 0 || v < 0 || u + v > 1) continue;
+      const y = ay + u * (by - ay) + v * (cy - ay);
+      if (y <= need) (hits[i * N + j] ??= []).push([y, D < 0 ? 1 : -1, mat[t / 9]]);
+    }
+  }
+  let best = null;
+  for (const tol of [0.4, 1, 2]) {
+    if (tol > d * 0.6) break;
+    // coluna boa: começa perto da mesa e continua dentro do modelo até o fundo do furo
+    const dist = new Float32Array(N * N);
+    for (let c = 0; c < N * N; c++) {
+      const h = hits[c]; if (!h) continue;
+      h.sort((a, b) => a[0] - b[0]);
+      let w = 0, ok = h[0][0] <= tol;
+      for (const x of h) { w += x[1]; if (w <= 0) { ok = false; break; } }
+      if (ok) dist[c] = 1e6;
+    }
+    // distância até a borda da área maciça
+    const at = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : dist[i * N + j], q = Math.SQRT2;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (dist[i * N + j])
+      dist[i * N + j] = Math.min(dist[i * N + j], at(i - 1, j) + 1, at(i, j - 1) + 1, at(i - 1, j - 1) + q, at(i - 1, j + 1) + q);
+    for (let i = N - 1; i >= 0; i--) for (let j = N - 1; j >= 0; j--) if (dist[i * N + j])
+      dist[i * N + j] = Math.min(dist[i * N + j], at(i + 1, j) + 1, at(i, j + 1) + 1, at(i + 1, j + 1) + q, at(i + 1, j - 1) + q);
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const c = i * N + j; if (!dist[c]) continue;
+      const x = org + i * step, z = org + j * step, off = Math.hypot(x, z);
+      const hr = Math.min(want, dist[c] * step * 0.94 - step - 0.8, limit - off);   // 0,8 mm de parede em volta
+      if (hr <= 0) continue;
+      if (!best || hr > best.hr + 1e-6 || (hr > best.hr - 1e-6 && off < best.off)) best = { x, z, hr, off, part: hits[c][0][2] };
+    }
+    if (best && best.hr >= want - 1e-6) break;
+  }
+  return best;
+}
+// fecha as emendas que o corte deixa em volta do furo (vértice no meio da aresta vizinha)
+function closeSeams(pos, mat, c, orig) {
+  const e = 0.02, near = [], far = [];
+  const touch = (ps, o, b) => { for (let k = 0; k < 3; k++) if (Math.max(ps[o + k], ps[o + 3 + k], ps[o + 6 + k]) < b[k] || Math.min(ps[o + k], ps[o + 3 + k], ps[o + 6 + k]) > b[3 + k]) return false; return true; };
+  // região: tudo que encosta nos triângulos originais atravessados pelo furo (inclui as faces vizinhas deles)
+  const hole = [c.x - c.hr - e, -2, c.z - c.hr - e, c.x + c.hr + e, c.d + e, c.z + c.hr + e], reg = hole.slice();
+  for (let o = 0; o < orig.length; o += 9) if (touch(orig, o, hole)) for (let i = 0; i < 9; i++) { const k = i % 3; reg[k] = Math.min(reg[k], orig[o + i] - e); reg[3 + k] = Math.max(reg[3 + k], orig[o + i] + e); }
+  for (let f = 0; f < mat.length; f++) (touch(pos, 9 * f, reg) ? near : far).push(f);
+  let T = near.map(f => ({ v: [0, 3, 6].map(k => [pos[9 * f + k], pos[9 * f + k + 1], pos[9 * f + k + 2]]), m: mat[f] }));
+  const K = v => v[0] + ',' + v[1] + ',' + v[2];
+  // une vértices quase iguais (erro de arredondamento do corte); os de fora do furo têm prioridade
+  const W = 5e-4, cells = new Map(), canon = new Map(), outer = v => Math.hypot(v[0] - c.x, v[2] - c.z) > c.hr + 0.005;
+  const uniq = new Map(); T.forEach(t => t.v.forEach(v => uniq.set(K(v), v)));
+  for (const [k, v] of [...uniq].sort((a, b) => outer(b[1]) - outer(a[1]))) {
+    const q = v.map(x => Math.floor(x / W)); let hit = null;
+    for (let i = -1; i < 2 && !hit; i++) for (let j = -1; j < 2 && !hit; j++) for (let l = -1; l < 2 && !hit; l++)
+      hit = (cells.get((q[0] + i) + ',' + (q[1] + j) + ',' + (q[2] + l)) || []).find(w => Math.hypot(w[0] - v[0], w[1] - v[1], w[2] - v[2]) < W) || null;
+    if (hit && !outer(v)) { canon.set(k, hit); continue; }
+    canon.set(k, v); const ck = q.join(','); if (!cells.has(ck)) cells.set(ck, []); cells.get(ck).push(v);
+  }
+  const solid = t => { const [a, b, d] = t.v.map(K); return a !== b && b !== d && a !== d; };
+  T = T.map(t => ({ v: t.v.map(v => canon.get(K(v))), m: t.m })).filter(solid);
+  for (let pass = 0; pass < 8; pass++) {
+    const edges = new Map();
+    for (const t of T) for (let i = 0; i < 3; i++) { const a = K(t.v[i]), b = K(t.v[(i + 1) % 3]), k = a < b ? a + '|' + b : b + '|' + a; edges.set(k, (edges.get(k) || 0) + (a < b ? 1 : -1)); }
+    const ends = new Map(), open = new Set();
+    for (const [k, n] of edges) if (n) open.add(k);
+    for (const t of T) for (let i = 0; i < 3; i++) { const A = t.v[i], B2 = t.v[(i + 1) % 3], a = K(A), b = K(B2); if (open.has(a < b ? a + '|' + b : b + '|' + a)) { ends.set(a, A); ends.set(b, B2); } }
+    const E = [...ends.values()], out = []; let did = false;
+    for (const t of T) {
+      let cut = null;
+      for (let i = 0; i < 3 && !cut; i++) {
+        const A = t.v[i], B2 = t.v[(i + 1) % 3], a = K(A), b = K(B2);
+        if (a === b || !open.has(a < b ? a + '|' + b : b + '|' + a)) continue;
+        const D = [B2[0] - A[0], B2[1] - A[1], B2[2] - A[2]], L2 = D[0] ** 2 + D[1] ** 2 + D[2] ** 2, pts = [];
+        for (const P of E) {
+          const u = ((P[0] - A[0]) * D[0] + (P[1] - A[1]) * D[1] + (P[2] - A[2]) * D[2]) / L2;
+          if (u <= 1e-6 || u >= 1 - 1e-6) continue;
+          if ((A[0] + u * D[0] - P[0]) ** 2 + (A[1] + u * D[1] - P[1]) ** 2 + (A[2] + u * D[2] - P[2]) ** 2 < 2.5e-7) pts.push([u, P]);
+        }
+        if (pts.length) cut = { A, B2, C: t.v[(i + 2) % 3], pts: pts.sort((x, y) => x[0] - y[0]).map(x => x[1]) };
+      }
+      if (!cut) { out.push(t); continue; }
+      did = true;
+      const seq = [cut.A, ...cut.pts, cut.B2];
+      for (let i = 0; i + 1 < seq.length; i++) out.push({ v: [seq[i], seq[i + 1], cut.C], m: t.m });
+    }
+    T = out; if (!did) break;
+  }
+  const np = new Float32Array((far.length + T.length) * 9), nm = new Uint8Array(far.length + T.length);
+  far.forEach((f, i) => { np.set(pos.subarray(9 * f, 9 * f + 9), 9 * i); nm[i] = mat[f]; });
+  T.forEach((t, i) => { np.set(t.v.flat(), 9 * (far.length + i)); nm[far.length + i] = t.m; });
+  return { pos: np, mat: nm };
+}
+
+// ---------------- tampa ----------------
+function buildLid(p) {
+  const con = connInfo(p);
+  const { Rmax, Ri } = fluteInfo(p);
+  const RL = Rmax + p.over, T = p.lidT;
+  const f = Math.min(p.fillet, T * 0.7, RL * 0.3);
+  const Rp = Ri - p.clear;
+  const pw = Math.min(1.8, Math.max(0.8, Rp * 0.15));
+  const ch = Math.min(0.6, T * 0.1);
+  const off = con && Math.hypot(con.x, con.z) > 1e-6;   // furo fora do centro: topo e furo feitos à parte
+  const pts = off ? [] : con
+    ? [new THREE.Vector2(0, T - con.d), new THREE.Vector2(con.hr, T - con.d), new THREE.Vector2(con.hr, T)]
+    : [new THREE.Vector2(0, T)];
+  if (f > 0.05) {
+    for (let k = 0; k <= 10; k++) {
+      const a = Math.PI / 2 - (k / 10) * Math.PI / 2;
+      pts.push(new THREE.Vector2(RL - f + f * Math.cos(a), T - f + f * Math.sin(a)));
+    }
+  } else pts.push(new THREE.Vector2(RL, T));
+  pts.push(new THREE.Vector2(RL, ch), new THREE.Vector2(RL - ch, 0));
+  if (p.plugH > 0 && Rp - pw > 1) {
+    pts.push(new THREE.Vector2(Rp, 0), new THREE.Vector2(Rp - 0.4, -p.plugH),
+             new THREE.Vector2(Rp - pw, -p.plugH), new THREE.Vector2(Rp - pw, 0));
+  }
+  pts.push(new THREE.Vector2(0, 0));
+  if (!off) return outward([new THREE.LatheGeometry(pts, 180)]);
+  const R0 = pts[0].x, side = new THREE.LatheGeometry(pts, 180);
+  if (signedVolume([new THREE.LatheGeometry([new THREE.Vector2(0, T), ...pts], 180)]) < 0) flip(side);
+  const ringPts = (r, n, x, z) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return new THREE.Vector2(x + r * Math.sin(a), z + r * Math.cos(a)); });
+  const rim = ringPts(R0, 180, 0, 0), hole = ringPts(con.hr, 48, con.x, con.z), all = [...rim, ...hole], v = [], yb = T - con.d;
+  const tri = (a, b, c, n) => {   // orienta cada triângulo pela direção n
+    const q = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a));
+    for (const w of q.dot(n) >= 0 ? [a, b, c] : [a, c, b]) v.push(w.x, w.y, w.z);
+  };
+  const at = (q, y) => new THREE.Vector3(q.x, y, q.y), up = new THREE.Vector3(0, 1, 0), mid = new THREE.Vector2(con.x, con.z);
+  for (const f of THREE.ShapeUtils.triangulateShape(rim, [hole])) tri(at(all[f[0]], T), at(all[f[1]], T), at(all[f[2]], T), up);
+  for (let i = 0; i < 48; i++) {
+    const a = hole[i], b = hole[(i + 1) % 48], n = new THREE.Vector3(mid.x - a.x, 0, mid.y - a.y);
+    tri(at(a, T), at(b, T), at(b, yb), n); tri(at(a, T), at(b, yb), at(a, yb), n);
+    tri(at(a, yb), at(b, yb), at(mid, yb), up);
+  }
+  return outward([side, mk(v)]);
+}
+
+// ---------------- bichinhos ----------------
+function ell(rx, ry, rz, p, rotZ = 0, rotX = 0, rotY = 0) {
+  const g = new THREE.SphereGeometry(1, 36, 24);
+  g.scale(rx, ry, rz);
+  if (rotX) g.rotateX(rotX);
+  if (rotZ) g.rotateZ(rotZ);
+  if (rotY) g.rotateY(rotY);
+  g.translate(p[0], p[1], p[2]);
+  return g;
+}
+let wantHole = false;
+function tell(rx, ry, rz, p, cut = 0, hole = false) {
+  const cy = p[1];
+  const phiMax = Math.acos(Math.max(-1, Math.min(1, (cut - cy) / ry)));
+  const pts = [];
+  for (let k = 0; k <= 24; k++) {
+    const phi = (k / 24) * phiMax;
+    pts.push(new THREE.Vector2(k === 0 ? 0 : Math.sin(phi), cy + ry * Math.cos(phi)));
+  }
+  if (hole) pts.push(new THREE.Vector2(.001, cut), new THREE.Vector2(.001, cut + .001), new THREE.Vector2(0, cut + .001));
+  else pts.push(new THREE.Vector2(0, cut));
+  const g = new THREE.LatheGeometry(pts, 48);
+  g.userData.hole = hole ? { n: pts.length, seg: 48, j: pts.length - 3 } : null;
+  g.scale(rx, 1, rz);
+  g.translate(p[0], 0, p[2]);
+  return g;
+}
+function cone(r, h, p, rotZ = 0) {
+  const g = new THREE.ConeGeometry(r, h, 32);
+  if (rotZ) g.rotateZ(rotZ);
+  g.translate(p[0], p[1], p[2]);
+  return g;
+}
+const S = [-1, 1];
+function sittingBody(parts, { w = 1 } = {}) {
+  parts.push({ g: tell(.55 * w, .6, .5, [0, .5, 0], 0, wantHole), role: 'main' });
+  for (const s of S) {
+    parts.push({ g: tell(.2, .2, .3, [s * .32, .16, .4]), role: 'main' });
+    parts.push({ g: ell(.12, .12, .05, [s * .32, .17, .68]), role: 'light' });
+    parts.push({ g: ell(.15, .3, .15, [s * .47 * w, .62, .2], -s * .45, -.35), role: 'main' });
+  }
+}
+function bear(parts, bow) {
+  sittingBody(parts);
+  parts.push({ g: ell(.46, .42, .42, [0, 1.38, .05]), role: 'main' });
+  for (const s of S) {
+    parts.push({ g: ell(.15, .15, .09, [s * .32, 1.74, 0]), role: 'main' });
+    parts.push({ g: ell(.09, .09, .05, [s * .32, 1.74, .06]), role: 'light' });
+    parts.push({ g: ell(.045, .055, .03, [s * .16, 1.47, .425]), role: 'dark' });
+  }
+  parts.push({ g: ell(.19, .14, .14, [0, 1.27, .4]), role: 'light' });
+  parts.push({ g: ell(.07, .05, .05, [0, 1.34, .52]), role: 'dark' });
+  if (bow) {
+    const c = [-.3, 1.64, .25];
+    for (const s of S) parts.push({ g: ell(.14, .09, .06, [c[0] + s * .12, c[1] + s * .03, c[2]], s * .35, 0, .3), role: 'accent' });
+    parts.push({ g: ell(.055, .055, .055, c), role: 'accent' });
+  }
+}
+function bunny(parts) {
+  sittingBody(parts, { w: .92 });
+  parts.push({ g: ell(.4, .38, .38, [0, 1.32, .05]), role: 'main' });
+  for (const s of S) {
+    parts.push({ g: ell(.11, .42, .07, [s * .15, 1.96, -.02], -s * .18), role: 'main' });
+    parts.push({ g: ell(.06, .31, .03, [s * .155, 1.96, .03], -s * .18), role: 'light' });
+    parts.push({ g: ell(.045, .055, .03, [s * .14, 1.42, .38]), role: 'dark' });
+  }
+  parts.push({ g: ell(.14, .1, .11, [0, 1.22, .36]), role: 'light' });
+  parts.push({ g: ell(.05, .035, .03, [0, 1.28, .46]), role: 'dark' });
+  parts.push({ g: ell(.16, .16, .16, [0, .32, -.48]), role: 'light' });
+}
+function cat(parts) {
+  sittingBody(parts);
+  parts.push({ g: ell(.44, .38, .38, [0, 1.34, .05]), role: 'main' });
+  for (const s of S) {
+    parts.push({ g: cone(.15, .32, [s * .26, 1.72, .02], -s * .35), role: 'main' });
+    parts.push({ g: ell(.05, .07, .03, [s * .16, 1.44, .4]), role: 'dark' });
+  }
+  parts.push({ g: ell(.17, .11, .11, [0, 1.24, .36]), role: 'light' });
+  parts.push({ g: ell(.05, .035, .03, [0, 1.31, .46]), role: 'dark' });
+  for (let k = 0; k <= 16; k++) {
+    const t = k / 16;
+    parts.push({ g: ell(.085, .085, .085, [.32 * Math.sin(t * 1.5), .2 + .75 * t, -.5 - .1 * Math.sin(t * Math.PI)]), role: 'main' });
+  }
+}
+function elephant(parts) {
+  sittingBody(parts);
+  parts.push({ g: ell(.46, .42, .42, [0, 1.36, .05]), role: 'main' });
+  for (const s of S) {
+    parts.push({ g: ell(.32, .34, .06, [s * .48, 1.38, -.05], -s * .25, 0, -s * .5), role: 'main' });
+    parts.push({ g: ell(.22, .24, .04, [s * .48, 1.38, 0], -s * .25, 0, -s * .5), role: 'light' });
+    parts.push({ g: ell(.045, .055, .03, [s * .17, 1.47, .42]), role: 'dark' });
+  }
+  for (let k = 0; k <= 14; k++) {
+    const t = k / 14, r = .13 - .04 * t;
+    parts.push({ g: ell(r, r, r, [0, 1.28 - .42 * Math.sin(t * 1.7), .38 + .28 * Math.sin(t * 1.2) - .1 * t * t]), role: 'main' });
+  }
+}
+
+function buildAnimal(p) {
+  if (p.animal === 'none') return [];
+  let parts = [];
+  if (p.animal === 'file') {
+    if (!p.uploaded) return [];
+    const fc = connFull(p);
+    if (fc.cut) return p.uploaded.map((u, i) => {   // já na escala final e com o furo
+      const g = mk(fc.cut[i]); g.computeVertexNormals();
+      return { g, role: u.color ? 'custom' : 'main', color: u.color };
+    }).filter(x => x.g.attributes.position.count);
+    parts = p.uploaded.map(u => ({ g: u.g.clone(), role: u.color ? 'custom' : 'main', color: u.color }));
+  } else {
+    ({ bear: () => bear(parts, false), bearBow: () => bear(parts, true), bunny: () => bunny(parts),
+       cat: () => cat(parts), elephant: () => elephant(parts) })[p.animal]();
+  }
+  const box = new THREE.Box3();
+  parts.forEach(pt => { pt.g.computeBoundingBox(); box.union(pt.g.boundingBox); });
+  const s = p.animalH / (box.max.y - box.min.y);
+  const isFile = p.animal === 'file';
+  const cx = isFile ? (box.max.x + box.min.x) / 2 : 0, cz = isFile ? (box.max.z + box.min.z) / 2 : 0;
+  const con = connInfo(p);
+  for (const pt of parts) {
+    pt.g.translate(-cx, -box.min.y, -cz);
+    pt.g.scale(s, s, s);
+    const h = pt.g.userData.hole;
+    if (h && con && !con.fixed) {   // abre o furo do pino embaixo do corpo
+      const a = pt.g.attributes.position;
+      for (let i = 0; i <= h.seg; i++) {
+        const ph = (i / h.seg) * Math.PI * 2, sn = Math.sin(ph), cs = Math.cos(ph), b = i * h.n + h.j;
+        a.setXYZ(b, con.hr * sn, 0, con.hr * cs);
+        a.setXYZ(b + 1, con.hr * sn, con.d, con.hr * cs);
+        a.setXYZ(b + 2, 0, con.d, 0);
+      }
+      a.needsUpdate = true;
+    }
+    if (p.animal !== 'file') outward([pt.g]);
+    else { pt.g.deleteAttribute('normal'); pt.g.computeVertexNormals(); }
+  }
+  if (con && con.fixed) {
+    const base = isFile ? parts[con.part] : { role: 'main' };
+    parts.push({ g: buildFixedPin(con), role: base.role, color: base.color });
+  }
+  return parts;
+}
+
+// ---------------- importação STL / 3MF ----------------
+const PALETTE = ['#FFFFFF', '#000000', '#E8A0B4', '#7D9283', '#C9A27A', '#F2D16B', '#6FA8DC', '#E06666'];
+function normHex(c) {
+  if (!c) return null;
+  c = c.trim();
+  if (/^#[0-9a-f]{6}/i.test(c)) return c.slice(0, 7).toUpperCase();
+  if (/^#[0-9a-f]{3}$/i.test(c)) return ('#' + c[1] + c[1] + c[2] + c[2] + c[3] + c[3]).toUpperCase();
+  return null;
+}
+// decodifica a pintura por triângulo do Bambu/Prusa (paint_color / mmu_segmentation): estado majoritário
+function paintState(str) {
+  if (!str) return 0;
+  const nib = [];
+  for (let i = str.length - 1; i >= 0; i--) { const v = parseInt(str[i], 16); if (!isNaN(v)) nib.push(v); }
+  let pos = 0, guard = 0;
+  const counts = {};
+  const rd = () => (pos < nib.length ? nib[pos++] : 0);
+  const node = (depth) => {
+    if (++guard > 5000 || pos >= nib.length) return;
+    const n = rd(), split = n & 3;
+    if (split && depth < 12) { for (let k = 0; k <= split; k++) node(depth + 1); }
+    else { let s = (n >> 2) & 3; if (s === 3) s = rd() + 3; counts[s] = (counts[s] || 0) + 1; }
+  };
+  node(0);
+  let best = 0, bc = -1;
+  for (const k in counts) if (counts[k] > bc) { bc = counts[k]; best = +k; }
+  return best;
+}
+function parse3MF(buf) {
+  const files = unzipSync(new Uint8Array(buf));
+  const dec = new TextDecoder();
+  const keys = Object.keys(files);
+  const txt = p => { const want = p.replace(/^\//, '').toLowerCase(); const k = keys.find(f => f.toLowerCase() === want); return k ? dec.decode(files[k]) : null; };
+  const xml = s => new DOMParser().parseFromString(s, 'application/xml');
+  const byTag = (el, t) => el.getElementsByTagNameNS('*', t);
+  const attrLocal = (el, name) => { for (const a of el.attributes) if (a.localName === name) return a.value; return null; };
+
+  let root = '3D/3dmodel.model';
+  const rels = txt('_rels/.rels');
+  if (rels) for (const r of byTag(xml(rels), 'Relationship')) if (/3dmodel$/.test(r.getAttribute('Type') || '')) root = r.getAttribute('Target').replace(/^\//, '');
+
+  // cores dos filamentos
+  let fil = [];
+  const ps = txt('Metadata/project_settings.config');
+  if (ps) { try { fil = JSON.parse(ps).filament_colour || []; } catch (e) {} }
+  const pe = txt('Metadata/Slic3r_PE.config');
+  if (!fil.length && pe) { const m = pe.match(/extruder_colour\s*=\s*(.*)/); if (m) fil = m[1].split(';').map(s => s.replace(/"/g, '').trim()); }
+  const extColor = e => normHex(fil[e - 1]) || PALETTE[(e - 1) % PALETTE.length];
+
+  // extrusor por objeto / parte (Bambu / Orca)
+  const objExt = {}, partExt = {};
+  const ms = txt('Metadata/model_settings.config');
+  if (ms) {
+    for (const o of byTag(xml(ms), 'object')) {
+      const id = o.getAttribute('id');
+      for (const ch of o.children) {
+        if (ch.tagName === 'metadata' && ch.getAttribute('key') === 'extruder') objExt[id] = +ch.getAttribute('value');
+        if (ch.tagName === 'part') for (const m of ch.children) if (m.getAttribute('key') === 'extruder') partExt[id + ':' + ch.getAttribute('id')] = +m.getAttribute('value');
+      }
+    }
+  }
+
+  // leitura por texto (rápida, aguenta arquivos de centenas de MB)
+  const attrs = str => {
+    const o = {};
+    for (const m of str.matchAll(/([\w:.-]+)\s*=\s*"([^"]*)"/g)) { o[m[1]] = m[2]; const ln = m[1].split(':').pop(); if (!(ln in o)) o[ln] = m[2]; }
+    return o;
+  };
+  const models = {};
+  function getModel(path) {
+    if (models[path]) return models[path];
+    const s = txt(path) || '';
+    const mats = {};
+    for (const m of s.matchAll(/<(?:[\w]+:)?basematerials\b([^>]*)>([\s\S]*?)<\/(?:[\w]+:)?basematerials>/g))
+      mats[attrs(m[1]).id] = [...m[2].matchAll(/<(?:[\w]+:)?base\b([^>]*)\/?>/g)].map(b => normHex(attrs(b[1]).displaycolor));
+    for (const m of s.matchAll(/<(?:[\w]+:)?colorgroup\b([^>]*)>([\s\S]*?)<\/(?:[\w]+:)?colorgroup>/g))
+      mats[attrs(m[1]).id] = [...m[2].matchAll(/<(?:[\w]+:)?color\b([^>]*)\/?>/g)].map(b => normHex(attrs(b[1]).color));
+    const objects = {};
+    const re = /<object\b([^>]*)>/g;
+    let m;
+    while ((m = re.exec(s))) {
+      const end = s.indexOf('</object>', re.lastIndex);
+      const a = attrs(m[1]);
+      objects[a.id] = { a, s, start: re.lastIndex, end: end < 0 ? s.length : end };
+      re.lastIndex = end < 0 ? s.length : end;
+    }
+    const build = [...s.matchAll(/<item\b([^>]*)\/?>/g)].map(x => attrs(x[1]));
+    return (models[path] = { objects, mats, build });
+  }
+  const parseT = t => {
+    const m = new THREE.Matrix4();
+    if (!t) return m;
+    const v = t.trim().split(/\s+/).map(Number);
+    if (v.length !== 12) return m;
+    m.set(v[0], v[3], v[6], v[9], v[1], v[4], v[7], v[10], v[2], v[5], v[8], v[11], 0, 0, 0, 1);
+    return m;
+  };
+
+  const groups = new Map();   // cor -> posições
+  const vtmp = new THREE.Vector3();
+  function emit(md, o, M, ext) {
+    const body = o.s.slice(o.start, o.end);
+    const vs = [];
+    const reV = /<vertex\b([^>]*)\/?>/g;
+    let m;
+    while ((m = reV.exec(body))) {
+      const q = m[1];
+      const x = q.match(/\bx="([^"]*)"/), y = q.match(/\by="([^"]*)"/), z = q.match(/\bz="([^"]*)"/);
+      vtmp.set(+x[1], +y[1], +z[1]).applyMatrix4(M);
+      vs.push(vtmp.x, vtmp.y, vtmp.z);
+    }
+    const V = new Float32Array(vs);
+    const opid = o.a.pid, opidx = o.a.pindex;
+    const reT = /<triangle\b([^>]*)\/?>/g;
+    let lastKey = null, arr = null;
+    while ((m = reT.exec(body))) {
+      const q = m[1];
+      const v1 = +q.match(/\bv1="(\d+)"/)[1], v2 = +q.match(/\bv2="(\d+)"/)[1], v3 = +q.match(/\bv3="(\d+)"/)[1];
+      let matColor = null, s = 0;
+      if (opid || q.includes('pid=')) {
+        const tp = q.match(/\bpid="([^"]*)"/), t1 = q.match(/\bp1="([^"]*)"/);
+        const pid = tp ? tp[1] : opid, pi = t1 ? t1[1] : (opidx ?? 0);
+        if (pid && md.mats[pid]) matColor = md.mats[pid][+pi] || null;
+      }
+      if (q.includes('paint_color') || q.includes('mmu_segmentation')) {
+        const pm = q.match(/(?:paint_color|mmu_segmentation)="([^"]*)"/);
+        if (pm) s = paintState(pm[1]);
+      }
+      const e = s > 0 ? s : ext;
+      // sem lista de filamentos no arquivo, a cor do material vale mais que a paleta padrão
+      const color = (e > 0 && (fil.length || !matColor)) ? extColor(e) : matColor;
+      const key = color || '';
+      if (key !== lastKey) {
+        if (!groups.has(key)) groups.set(key, []);
+        arr = groups.get(key); lastKey = key;
+      }
+      for (const k of [v1 * 3, v2 * 3, v3 * 3]) arr.push(V[k], V[k + 1], V[k + 2]);
+    }
+  }
+  function walk(path, id, M, topId, partId, depth) {
+    const md = getModel(path), o = md.objects[id];
+    if (!o || depth > 8) return;
+    if (o.s.indexOf('<mesh', o.start) !== -1 && o.s.indexOf('<mesh', o.start) < o.end) {
+      const ext = (partId && partExt[topId + ':' + partId]) || objExt[topId] || 0;
+      emit(md, o, M, ext);
+    }
+    const cs = o.s.indexOf('<components', o.start);
+    if (cs !== -1 && cs < o.end) {
+      const chunk = o.s.slice(cs, o.end);
+      for (const c of chunk.matchAll(/<component\b([^>]*)\/?>/g)) {
+        const a = attrs(c[1]);
+        const cp = (a.path || '').replace(/^\//, '') || path;
+        const cid = a.objectid;
+        walk(cp, cid, M.clone().multiply(parseT(a.transform)), topId, partId ?? cid, depth + 1);
+      }
+    }
+  }
+  const rm = getModel(root);
+  // usa só o primeiro objeto da mesa (arquivos com várias cópias)
+  let used = 0;
+  for (const it of rm.build) {
+    if (it.printable === '0') continue;
+    walk(root, it.objectid, parseT(it.transform), it.objectid, null, 0);
+    if ([...groups.values()].some(a => a.length)) { used++; break; }
+  }
+  parse3MF.objectCount = rm.build.length;
+  const out = [];
+  for (const [color, arr] of groups) {
+    if (!arr.length) continue;
+    const g = mk(arr);
+    g.rotateX(-Math.PI / 2);   // Z pra cima -> Y pra cima
+    out.push({ g, color: color || null });
+  }
+  return out;
+}
+$('modelFile').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  const it = items[active];
+  $('fileStatus').textContent = 'Lendo ' + f.name + '… (arquivos grandes podem levar alguns segundos)';
+  f.arrayBuffer().then(buf => new Promise(r => setTimeout(() => r(buf), 50))).then(buf => {
+    it.fileBuf = buf; it.fileName = f.name;
+    loadModelInto(it);
+    if (items[active] === it) { $('fileStatus').textContent = it.fileMsg; $('swatches').innerHTML = it.swatches; }
+    e.target.value = '';
+    schedule();
+  });
+});
+
+function loadModelInto(it) {
+  try {
+    const is3mf = /\.3mf$/i.test(it.fileName);
+    let parts;
+    if (is3mf) parts = parse3MF(it.fileBuf);
+    else { const g = new STLLoader().parse(it.fileBuf); g.rotateX(-Math.PI / 2); parts = [{ g, color: null }]; }
+    const cols = parts.map(u => u.color).filter(Boolean);
+    it.uploaded = parts;
+    it.fileMsg = cols.length
+      ? `${it.fileName}: ${parts.length} cor(es) encontrada(s).` + (is3mf && parse3MF.objectCount > 1 ? ` O arquivo tem ${parse3MF.objectCount} objetos — usei só o primeiro.` : '')
+      : `${it.fileName}: sem cores no arquivo — usando a cor “Bicho”.`;
+    it.swatches = cols.map(c => `<span style="background:${c}" title="${c}"></span>`).join('');
+  } catch (err) {
+    console.error(err);
+    it.uploaded = null; it.swatches = '';
+    it.fileMsg = 'Não consegui ler esse arquivo: ' + err.message;
+  }
+}
+
+// ---------------- cena ----------------
+const stage = $('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(document.documentElement.classList.contains('embedded') ? '#0d120e' : '#e9e6e0');
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 8000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight('#ffffff', '#b9b2a6', 1.1));
+const sun = new THREE.DirectionalLight('#ffffff', 2.2);
+sun.position.set(120, 220, 160);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -250, right: 250, top: 250, bottom: -250, near: 10, far: 900 });
+scene.add(sun);
+const fill = new THREE.DirectionalLight('#ffffff', .6); fill.position.set(-150, 80, 160); scene.add(fill);
+const ground = new THREE.Mesh(new THREE.CircleGeometry(900, 64).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: .18 }));
+ground.receiveShadow = true; scene.add(ground);
+const kitGroup = new THREE.Group();
+scene.add(kitGroup);
+
+const matCache = {};
+const matC = hex => matCache[hex.toLowerCase()] ??= new THREE.MeshStandardMaterial({ color: hex, roughness: .6 });
+const lighten = hex => '#' + new THREE.Color(hex).lerp(new THREE.Color('#fff4ea'), .55).getHexString();
+function colorsOf(it) {
+  const p = effColors(it);
+  const c = { pot: p.cPot, lid: p.cLid, pin: p.cLid, plaque: p.cPlaque, text: p.cText, main: p.cAnimal,
+              light: lighten(p.cAnimal), dark: '#3b2a22', accent: p.cAccent };
+  for (const k in c) c[k] = c[k].toUpperCase();
+  return c;
+}
+const partColor = (p, a) => (a.color || colorsOf(p)[a.role]).toUpperCase();
+
+let built = [], tray = null, trayInfo = '';
+
+// posição de cada pote: em linha, com o espaço escolhido, + ajuste manual
+const footR = p => fluteInfo(p).Rmax + p.over;   // não muda de lugar ao tirar a tampa
+// coloca uma fileira centrada em x=0; o maior no meio, os outros alternando nos lados
+function rowLayout(row, gap) {
+  const ord = [];
+  row.forEach((k, i) => { if (i % 2 === 0) ord.push(k); else ord.unshift(k); });
+  const xs = [];
+  let x = 0;
+  ord.forEach((k, i) => { if (i > 0) x += footR(items[ord[i - 1]]) + gap + footR(items[k]); xs.push(x); });
+  const mid = ord.length ? (xs[0] - footR(items[ord[0]]) + xs[xs.length - 1] + footR(items[ord[ord.length - 1]])) / 2 : 0;
+  return ord.map((k, i) => ({ k, x: xs[i] - mid }));
+}
+function layout(kit) {
+  const res = new Array(items.length);
+  if (kit.arrange === 'manual') {
+    // posição escolhida arrastando; pote novo entra à direita dos outros
+    let right = -Infinity;
+    items.forEach((p, k) => { if (p.mx !== undefined) { res[k] = { x: p.mx, z: p.mz }; right = Math.max(right, p.mx + footR(p)); } });
+    items.forEach((p, k) => {
+      if (res[k]) return;
+      const x = right === -Infinity ? 0 : right + kit.gap + footR(p);
+      res[k] = { x, z: 0 }; p.mx = x; p.mz = 0;
+      right = x + footR(p);
+    });
+  } else if (kit.arrange === 'auto' && items.length > 1) {
+    // maiores na fileira de trás, menores na da frente, encaixados nos vãos
+    const order = items.map((p, k) => k).sort((a, b) => footR(items[b]) - footR(items[a]) || a - b);
+    const nb = Math.ceil(order.length / 2);
+    const back = rowLayout(order.slice(0, nb), kit.gap), front = rowLayout(order.slice(nb), kit.gap);
+    if (front.length && front.length === back.length && back.length > 1) {
+      const sh = (back[1].x - back[0].x) / 2;
+      front.forEach(f => f.x += sh);
+    }
+    let dz = 0;
+    for (const f of front) for (const b of back) {
+      const need = footR(items[f.k]) + footR(items[b.k]) + kit.gap, dx = f.x - b.x;
+      dz = Math.max(dz, Math.sqrt(Math.max(0, need * need - dx * dx)));
+    }
+    for (const b of back) res[b.k] = { x: b.x, z: 0 };
+    for (const f of front) res[f.k] = { x: f.x, z: dz };
+    // centraliza o conjunto
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    res.forEach((q, k) => { const r = footR(items[k]); x0 = Math.min(x0, q.x - r); x1 = Math.max(x1, q.x + r); z0 = Math.min(z0, q.z - r); z1 = Math.max(z1, q.z + r); });
+    res.forEach(q => { q.x -= (x0 + x1) / 2; q.z -= (z0 + z1) / 2; });
+  } else {
+    // em linha, na ordem das abas
+    const xs = [];
+    let x = 0;
+    items.forEach((p, k) => { if (k > 0) x += footR(items[k - 1]) + kit.gap + footR(p); xs.push(x); });
+    const mid = (xs[0] - footR(items[0]) + xs[xs.length - 1] + footR(items[items.length - 1])) / 2;
+    items.forEach((p, k) => { res[k] = { x: xs[k] - mid, z: 0 }; });
+  }
+  const out = res.map((q, k) => ({ x: q.x + items[k].dx, z: q.z + items[k].dz }));
+  // nenhum pote pode entrar no outro: afasta os que ficaram encostados demais
+  const minGap = Math.min(kit.gap, 1);
+  for (let it = 0; it < 200; it++) {
+    let moved = false;
+    for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
+      const a = out[i], b = out[j], need = footR(items[i]) + footR(items[j]) + minGap;
+      let dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
+      if (d >= need - 1e-6) continue;
+      if (d < 1e-6) { dx = 1; dz = 0; d = 1e-6; } else { dx /= d; dz /= d; }
+      const push = (need - d) / 2 + 0.01;
+      a.x -= dx * push; a.z -= dz * push; b.x += dx * push; b.z += dz * push;
+      moved = true;
+    }
+    if (!moved) break;
+  }
+  return out;
+}
+
+function buildItem(p, k, kit, pos) {
+  const empty = { pot: [], plaque: [], text: [], lid: [], animal: [], pin: [], p, pl: {}, fi: fluteInfo(p) };
+  if (empty.fi.Ri < 3) return { ...empty, msg: 'Parede/gomo muito grossos para esse diâmetro.' };
+  const C = colorsOf(p);
+  const g = new THREE.Group(), lidG = new THREE.Group(), animG = new THREE.Group();
+  g.position.set(pos.x, kit.trayOn ? kit.trayBase : 0, pos.z);
+  lidG.add(animG); g.add(lidG);
+  const add = (grp, geos, hex) => geos.forEach(geo => {
+    const m = new THREE.Mesh(geo, matC(hex));
+    m.castShadow = m.receiveShadow = true; m.userData.item = k;
+    grp.add(m);
+  });
+  const pl = buildPlaque(p);
+  const pot = buildPot(p, pl.pocket);
+  add(g, pot, C.pot);
+  const plaque = pl.plaque ? [pl.plaque] : [], text = pl.text ? [pl.text] : [];
+  const plG = new THREE.Group();
+  if (pl.pocket && kit.explode) plG.position.set(Math.sin(pl.ang) * 15, 0, Math.cos(pl.ang) * 15);
+  g.add(plG);
+  add(plG, plaque, C.plaque);
+  add(plG, text, C.text);
+  let lid = [], animal = [], pin = [], conMsg = '', conBusy = false, pinInfo = null;
+  if (p.hasLid) {
+    lid = buildLid(p);
+    add(lidG, lid, C.lid);
+    const cf = connFull(p), con = cf.con;
+    conMsg = cf.msg; conBusy = !!cf.busy;
+    wantHole = !!con && !con.fixed;
+    animal = buildAnimal(p);
+    for (const a of animal) add(animG, [a.g], partColor(p, a));
+    animG.position.y = con ? p.lidT + (kit.explode ? con.L + 6 : 0) : p.lidT - 0.3;
+    if (con) pinInfo = { d: con.r * 2, L: con.fixed ? con.d - 0.3 : con.L, fixed: con.fixed };
+    if (con && !con.fixed) {
+      pin = buildPin(con);
+      pin.forEach(x => x.translate(con.x, p.lidT - con.d + 0.3, con.z));
+      add(lidG, pin, C.pin);
+    }
+  }
+  lidG.position.y = p.height + (kit.explode ? Math.max(30, p.plugH + 20) : 0);
+  kitGroup.add(g);
+  return { pot, plaque, text, lid, animal, pin, p, pl, fi: empty.fi, msg: pl.msg || '', conMsg, conBusy, pinInfo, g };
+}
+
+// ---------------- bandeja ----------------
+function convexHull(P) {
+  P = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const p of P) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  up.pop(); lo.pop();
+  return lo.concat(up);   // anti-horário em (x, z)
+}
+// reamostra o contorno e aplica o mesmo canelado do pote, pra fora
+function outline(poly, f) {
+  const n = poly.length, cum = [0];
+  for (let i = 0; i < n; i++) { const a = poly[i], b = poly[(i + 1) % n]; cum.push(cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
+  const L = cum[n];
+  const at = s => {
+    s = ((s % L) + L) % L;
+    let lo = 0, hi = n - 1;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (cum[m] <= s) lo = m; else hi = m - 1; }
+    const a = poly[lo], b = poly[(lo + 1) % n], t = (s - cum[lo]) / Math.max(1e-9, cum[lo + 1] - cum[lo]);
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  };
+  const SEG = 12;
+  const nF = f ? Math.max(6, Math.round(L / f.pitch)) : 0;
+  const N = f ? nF * SEG : Math.max(200, Math.round(L / 0.8));
+  const out = [];
+  for (let i = 0; i < N; i++) {
+    const s = (i / N) * L, p = at(s);
+    if (!f) { out.push(p); continue; }
+    const pa = at(s - 0.5), pb = at(s + 0.5);
+    const tx = pb[0] - pa[0], tz = pb[1] - pa[1], len = Math.hypot(tx, tz) || 1;
+    const u = ((i / SEG) % 1) * 2 - 1, h = Math.sqrt(Math.max(0, 1 - u * u));
+    const off = f.style === 'ribs' ? f.depth * h : f.depth * (1 - h);
+    out.push([p[0] + (tz / len) * off, p[1] - (tx / len) * off]);
+  }
+  return out;
+}
+// a bandeja é um pote baixinho sem tampa: fundo + parede canelada em volta; encaixes no fundo são opcionais
+function buildTray(kit, pos) {
+  const circles = items.map((p, k) => ({ x: pos[k].x, z: pos[k].z, r: fluteInfo(p).Rmax }));
+  const msgs = [];
+  const wall = kit.trayRim > 0 ? kit.trayWall : 0;
+  let polyFor, inside;
+  if (kit.trayShape === 'auto') {
+    const m = Math.max(kit.trayMargin, wall + 1);
+    polyFor = shrink => {
+      const pts = [];
+      for (const c of circles) for (let a = 0; a < 360; a += 2) {
+        const t = a * Math.PI / 180;
+        pts.push([c.x + (c.r + m - shrink) * Math.cos(t), c.z + (c.r + m - shrink) * Math.sin(t)]);
+      }
+      return convexHull(pts);
+    };
+    inside = () => true;
+  } else {
+    // centro = meio do conjunto de potes (+ ajuste)
+    const cx = (Math.min(...circles.map(c => c.x - c.r)) + Math.max(...circles.map(c => c.x + c.r))) / 2 + kit.trayDX;
+    const cz = (Math.min(...circles.map(c => c.z - c.r)) + Math.max(...circles.map(c => c.z + c.r))) / 2 + kit.trayDZ;
+    const fl = kit.trayFluted ? items[0].depth : 0;   // o canelado fica dentro da medida digitada
+    const W0 = kit.trayW / 2 - fl, D0 = kit.trayD / 2 - fl;
+    polyFor = shrink => {
+      const W = W0 - shrink, D = D0 - shrink, poly = [];
+      if (kit.trayShape === 'oval') {
+        for (let i = 0; i < 360; i++) { const t = i * Math.PI / 180; poly.push([cx + W * Math.cos(t), cz + D * Math.sin(t)]); }
+      } else {
+        const rc = Math.max(0, Math.min(kit.trayCorner - shrink, W - 0.5, D - 0.5));
+        const corners = [[W - rc, -D + rc, -90], [W - rc, D - rc, 0], [-W + rc, D - rc, 90], [-W + rc, -D + rc, 180]];
+        for (const [ox, oz, a0] of corners) for (let k = 0; k <= 16; k++) {
+          const t = (a0 + k * 90 / 16) * Math.PI / 180;
+          poly.push([cx + ox + rc * Math.cos(t), cz + oz + rc * Math.sin(t)]);
+        }
+      }
+      return poly;
+    };
+    const W = W0 - wall, D = D0 - wall;
+    inside = (x, z) => kit.trayShape === 'oval' ? ((x - cx) / W) ** 2 + ((z - cz) / D) ** 2 <= 1 : Math.abs(x - cx) <= W && Math.abs(z - cz) <= D;
+  }
+  const outside = circles.map((c, k) => [0, 45, 90, 135, 180, 225, 270, 315].some(a => !inside(c.x + (c.r + 0.5) * Math.cos(a * Math.PI / 180), c.z + (c.r + 0.5) * Math.sin(a * Math.PI / 180))) ? k + 1 : 0).filter(Boolean);
+  if (outside.length) msgs.push(`Pote ${outside.join(', ')} não cabe dentro da bandeja — aumente a bandeja ou mova-a.`);
+
+  const toShape = pts => pts.map(([x, z]) => new THREE.Vector2(x, -z));
+  const f = kit.trayFluted ? { pitch: items[0].pitch, depth: items[0].depth, style: items[0].style } : null;
+  const outer = outline(polyFor(0), f);
+  const inner = wall > 0 ? outline(polyFor(wall), null) : null;
+  const geos = [];
+  // fundo
+  geos.push(new THREE.ExtrudeGeometry(new THREE.Shape(toShape(outer)), { depth: kit.trayBase, bevelEnabled: false }));
+  // parede em volta (como um pote baixo)
+  if (inner) {
+    const sh = new THREE.Shape(toShape(outer));
+    sh.holes.push(new THREE.Path(toShape(inner).reverse()));   // furo no sentido oposto ao contorno
+    const rim = new THREE.ExtrudeGeometry(sh, { depth: kit.trayRim + 0.1, bevelEnabled: false });
+    rim.translate(0, 0, kit.trayBase - 0.1);
+    geos.push(rim);
+  }
+  // encaixes opcionais no fundo
+  if (kit.trayPockets && kit.trayPocket > 0) {
+    let ok = !outside.length;
+    for (let i = 0; i < circles.length && ok; i++) for (let j = i + 1; j < circles.length; j++) {
+      const a = circles[i], b = circles[j];
+      if (Math.hypot(a.x - b.x, a.z - b.z) < a.r + b.r + 2 * kit.trayClr + 1.5) { ok = false; msgs.push(`Potes ${i + 1} e ${j + 1} muito juntos pros encaixes — fiz a bandeja sem eles.`); break; }
+    }
+    if (ok) {
+      const base = inner || outline(polyFor(1.5), null);
+      const sh = new THREE.Shape(toShape(base));
+      for (const c of circles) { const h = new THREE.Path(); h.absarc(c.x, -c.z, c.r + kit.trayClr, 0, Math.PI * 2, false); sh.holes.push(h); }
+      const ring = new THREE.ExtrudeGeometry(sh, { depth: kit.trayPocket + 0.1, bevelEnabled: false, curveSegments: 96 });
+      ring.translate(0, 0, kit.trayBase - 0.1);
+      geos.push(ring);
+    }
+  }
+  geos.forEach(g => g.rotateX(-Math.PI / 2));
+  const box = new THREE.Box3();
+  geos.forEach(g => { g.computeBoundingBox(); box.union(g.boundingBox); });
+  return { geos, msg: msgs.join(' '), w: box.max.x - box.min.x, d: box.max.z - box.min.z, h: box.max.y - box.min.y };
+}
+
+function rebuild() {
+  const kit = readKit();
+  for (const c of [...kitGroup.children]) { kitGroup.remove(c); c.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); }
+  const pos = layout(kit);
+  built = items.map((p, k) => buildItem(p, k, kit, pos[k]));
+  tray = null; trayInfo = '';
+  let trayMsg = '';
+  if (kit.trayOn) {
+    const t = buildTray(kit, pos);
+    trayMsg = t.msg || '';
+    if (t.geos) {
+      tray = t.geos;
+      lastTray = t;
+      for (const g of tray) { const m = new THREE.Mesh(g, matC(kit.cTray)); m.castShadow = m.receiveShadow = true; m.userData.item = -1; kitGroup.add(m); }
+      trayInfo = `<br><b>Bandeja:</b> ${t.w.toFixed(0)} × ${t.d.toFixed(0)} × ${t.h.toFixed(1)} mm`;
+    }
+  }
+  const b = built[active], p = b.p, fi = b.fi;
+  $('warn').textContent = [b.msg, trayMsg].filter(Boolean).join(' ');
+  $('conStatus').textContent = b.conMsg || (b.pinInfo
+    ? `Pino de Ø ${b.pinInfo.d.toFixed(1)} × ${b.pinInfo.L.toFixed(1)} mm` + (b.pinInfo.fixed ? ', já preso no bichinho (pode precisar de suporte na impressão).' : ', impresso à parte.') : '');
+  $('conStatus').style.color = b.conMsg && !b.conBusy ? '#e0654a' : '';
+  const vol = Math.PI * fi.Ri * fi.Ri * (p.height - p.floor) / 1000;
+  $('info').innerHTML =
+    `<b>Pote ${active + 1} de ${items.length}</b><br>` +
+    `<b>Ø externo:</b> ${p.diam.toFixed(1)} mm &nbsp; <b>Ø interno:</b> ${(fi.Ri * 2).toFixed(1)} mm<br>` +
+    `<b>Gomos:</b> ${fi.n} &nbsp; <b>Volume interno:</b> ${vol.toFixed(0)} ml<br>` +
+    (b.pl.plaque ? `<b>Plaquinha:</b> ${b.pl.w.toFixed(1)} × ${b.pl.h.toFixed(1)} mm` + (b.pl.pocket ? ` (separada, ${b.pl.thick.toFixed(1)} mm de espessura; rebaixo de ${b.pl.pocket.depth.toFixed(1)} mm)` : '') + '<br>' : '') +
+    (p.hasLid ? `<b>Ø tampa:</b> ${(p.diam + 2 * p.over).toFixed(1)} mm &nbsp; <b>Altura total:</b> ${(p.height + p.lidT + (b.animal.length ? p.animalH : 0)).toFixed(0)} mm` : 'Sem tampa') +
+    trayInfo;
+  if (needFit) { needFit = false; fitCamera(); }
+  autosave();
+}
+let pending = false;
+function schedule() {
+  if (pending) return;
+  pending = true;
+  const run = () => { if (!pending) return; pending = false; rebuild(); };
+  requestAnimationFrame(run);
+  setTimeout(run, 60);   // se a aba estiver em segundo plano
+}
+
+function fitCamera() {
+  const box = new THREE.Box3().setFromObject(kitGroup);
+  if (box.isEmpty()) return;
+  const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
+  const t = Math.tan(camera.fov * Math.PI / 360);
+  const d = Math.max((s.y * 0.75) / t, (Math.max(s.x, s.z) * 0.6) / (t * camera.aspect)) * 0.95;
+  controls.target.copy(c);
+  camera.position.set(c.x + d * 0.3, c.y + d * 0.42, c.z + d * 0.85);
+  controls.update();
+}
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+
+// clique num pote no 3D seleciona ele; no modo manual, arrasta
+const ray = new THREE.Raycaster();
+let drag = null;
+const ndc = e => { const r = renderer.domElement.getBoundingClientRect(); return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); };
+const groundAt = (e, y) => {
+  ray.setFromCamera(ndc(e), camera);
+  const pt = new THREE.Vector3();
+  return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), pt) ? pt : null;
+};
+stage.addEventListener('pointerdown', e => {
+  if ($('arrange').value !== 'manual' || e.button !== 0 || e.target !== renderer.domElement) return;
+  ray.setFromCamera(ndc(e), camera);
+  const hit = ray.intersectObject(kitGroup, true).find(h => h.object.userData.item >= 0);
+  if (!hit) return;
+  const k = hit.object.userData.item, b = built[k];
+  if (!b || !b.g) return;
+  const y = b.g.position.y, pt = groundAt(e, y);
+  if (!pt) return;
+  controls.enabled = false;
+  drag = { k, y, ox: b.g.position.x - pt.x, oz: b.g.position.z - pt.z, moved: false };
+  renderer.domElement.setPointerCapture(e.pointerId);
+  if (k !== active) select(k);
+}, true);
+renderer.domElement.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const pt = groundAt(e, drag.y);
+  if (!pt) return;
+  const k = drag.k, it = items[k], r = footR(it), kit = readKit(), minGap = Math.min(kit.gap, 1);
+  let x = pt.x + drag.ox, z = pt.z + drag.oz;
+  const pos = layout(kit);
+  // não deixa entrar em outro pote: empurra o pote arrastado pra fora
+  for (let n = 0; n < 20; n++) {
+    let ok = true;
+    items.forEach((o, j) => {
+      if (j === k) return;
+      const need = r + footR(o) + minGap;
+      let dx = x - pos[j].x, dz = z - pos[j].z, d = Math.hypot(dx, dz);
+      if (d >= need) return;
+      ok = false;
+      if (d < 1e-6) { dx = 1; dz = 0; d = 1; }
+      x = pos[j].x + dx / d * need; z = pos[j].z + dz / d * need;
+    });
+    if (ok) break;
+  }
+  it.mx = x - it.dx; it.mz = z - it.dz;
+  drag.moved = true;
+  const b = built[k];
+  if (b && b.g) b.g.position.set(x, drag.y, z);
+  if (tray) kitGroup.children.forEach(m => { if (m.userData.item === -1) m.visible = false; });   // bandeja refeita ao soltar
+});
+const endDrag = () => {
+  if (!drag) return;
+  const moved = drag.moved;
+  drag = null; controls.enabled = true;
+  if (moved) schedule();
+};
+renderer.domElement.addEventListener('pointerup', endDrag);
+renderer.domElement.addEventListener('pointercancel', endDrag);
+let downXY = null;
+renderer.domElement.addEventListener('pointerdown', e => { downXY = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!downXY || Math.hypot(e.clientX - downXY[0], e.clientY - downXY[1]) > 4) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+  const hit = ray.intersectObject(kitGroup, true).find(h => h.object.userData.item >= 0);
+  if (hit && hit.object.userData.item !== active) select(hit.object.userData.item);
+});
+
+// menus recolhíveis: clique no título
+{
+  let closed = [];
+  try { closed = JSON.parse(localStorage.getItem('potes-menus-fechados') || '[]'); } catch (e) {}
+  document.querySelectorAll('#panel fieldset').forEach((fs, i) => {
+    const key = fs.querySelector('legend').textContent.trim();
+    if (closed.includes(key)) fs.classList.add('closed');
+    fs.querySelector('legend').addEventListener('click', () => {
+      fs.classList.toggle('closed');
+      const all = [...document.querySelectorAll('#panel fieldset.closed > legend')].map(l => l.textContent.trim());
+      try { localStorage.setItem('potes-menus-fechados', JSON.stringify(all)); } catch (e) {}
+    });
+  });
+}
+arrangeUpd();
+refreshTrayRows();
+kitColors = Object.fromEntries(ITEM_COLORS.map(id => [id, $(id).value]));
+const DEFAULT_ITEM = readItem(), DEFAULT_KIT = readKit();
+items = [{ ...DEFAULT_ITEM, uploaded: null }];
+renderTabs();
+resize();
+rebuild();
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+
+// ---------------- projetos (salvar / abrir) ----------------
+const db = (() => {
+  let dbp;
+  const open = () => dbp ??= new Promise((res, rej) => {
+    const r = indexedDB.open('potes-canelados', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('projetos');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  const tx = async (mode, fn) => {
+    const d = await open();
+    return new Promise((res, rej) => {
+      const t = d.transaction('projetos', mode), rq = fn(t.objectStore('projetos'));
+      t.oncomplete = () => res(rq && rq.result); t.onerror = () => rej(t.error);
+    });
+  };
+  return { get: k => tx('readonly', st => st.get(k)), put: (k, v) => tx('readwrite', st => st.put(v, k)),
+           del: k => tx('readwrite', st => st.delete(k)), keys: () => tx('readonly', st => st.getAllKeys()) };
+})();
+const AUTO = '__autosalvo__';
+function snapshot(name) {
+  return { app: 'potes-canelados', version: 1, name, savedAt: new Date().toISOString(), active,
+           kit: readKit(), items: items.map(({ uploaded, ...rest }) => rest), font: fontFile };
+}
+async function applySnapshot(sn) {
+  const k = sn.kit || {};
+  for (const p of PARAMS) if (p.kit && k[p.id] !== undefined) setParam(p.id, k[p.id]);
+  ['explode', 'trayOn', 'trayFluted', 'trayPockets'].forEach(id => { if (k[id] !== undefined) $(id).checked = k[id]; });
+  if (k.trayShape) { $('trayShape').value = k.trayShape; prevShape = k.trayShape; }
+  if (k.cTray) $('cTray').value = k.cTray;
+  $('arrange').value = k.arrange || 'auto'; prevArrange = $('arrange').value; arrangeUpd();
+  if (k.colors) kitColors = { ...kitColors, ...k.colors };
+  else if (sn.items && sn.items[0] && sn.items[0].cPot) {
+    // projeto antigo (cores por pote): o 1º pote vira a cor do kit; os diferentes ficam com cores próprias
+    for (const id of ITEM_COLORS) kitColors[id] = sn.items[0][id];
+    const used = it => ['cPot', ...(it.hasLid ? ['cLid', 'cAnimal', 'cAccent'] : []), ...(it.plOn ? ['cPlaque', 'cText'] : [])];
+    for (const it of sn.items) if (used(it).some(id => it[id] && it[id] !== kitColors[id])) it.ownColors = true;
+  }
+  fontFile = sn.font || null;
+  delete fonts.ttf;
+  if (fontFile && fontFile.buf) { try { fonts.ttf = new Font(new TTFLoader().parse(fontFile.buf)); } catch (e) { console.error(e); } }
+  items = (sn.items || []).map(it => ({ ...DEFAULT_ITEM, ...it, uploaded: null }));
+  if (!items.length) items = [{ ...DEFAULT_ITEM, uploaded: null }];
+  if (!k.arrange) items.forEach(it => { it.dx = 0; it.dz = 0; });   // projeto antigo: os ajustes eram pra fila
+  const cache = new Map();   // potes copiados dividem o mesmo arquivo
+  for (const it of items) if (it.fileBuf) {
+    if (cache.has(it.fileBuf)) { const c = cache.get(it.fileBuf); Object.assign(it, { uploaded: c.uploaded, fileMsg: c.fileMsg, swatches: c.swatches }); }
+    else { loadModelInto(it); cache.set(it.fileBuf, it); }
+  }
+  refreshTrayRows();
+  needFit = true;
+  select(Math.min(sn.active || 0, items.length - 1));
+}
+async function refreshProjList(selectName) {
+  const keys = (await db.keys()).filter(k => k !== AUTO).sort((a, b) => a.localeCompare(b));
+  $('projList').innerHTML = keys.length ? keys.map(k => `<option>${k.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</option>`).join('') : '<option value="">(nenhum projeto salvo)</option>';
+  if (selectName && keys.includes(selectName)) $('projList').value = selectName;
+}
+const projMsg = t => { $('projStatus').textContent = t; };
+$('projSave').onclick = async () => {
+  const name = $('projName').value.trim();
+  if (!name) { projMsg('Digite um nome pro projeto.'); $('projName').focus(); return; }
+  const keys = await db.keys();
+  if (keys.includes(name) && !confirm(`Já existe um projeto “${name}”. Substituir?`)) return;
+  await db.put(name, snapshot(name));
+  await refreshProjList(name);
+  projMsg(`Projeto “${name}” salvo (${new Date().toLocaleString('pt-BR')}).`);
+};
+$('projOpen').onclick = async () => {
+  const name = $('projList').value; if (!name) return;
+  const sn = await db.get(name); if (!sn) return;
+  await applySnapshot(sn);
+  $('projName').value = name;
+  projMsg(`Projeto “${name}” aberto.`);
+};
+$('projDel').onclick = async () => {
+  const name = $('projList').value; if (!name) return;
+  if (!confirm(`Excluir o projeto “${name}”? Isso não pode ser desfeito.`)) return;
+  await db.del(name);
+  await refreshProjList();
+  projMsg(`Projeto “${name}” excluído.`);
+};
+$('projNew').onclick = async () => {
+  if (!confirm('Começar um projeto novo? O que não foi salvo com nome vai ser substituído.')) return;
+  $('projName').value = '';
+  fontFile = null;
+  await applySnapshot({ kit: DEFAULT_KIT, items: [{ ...DEFAULT_ITEM }] });
+  projMsg('Projeto novo.');
+};
+// arquivo .json (pra guardar fora do navegador ou passar pra outro computador)
+const b64enc = buf => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+const b64dec = str => { const s = atob(str), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; };
+$('projExport').onclick = () => {
+  const name = $('projName').value.trim() || 'projeto';
+  const json = JSON.stringify(snapshot(name), (k, v) => v instanceof ArrayBuffer ? { __b64: b64enc(v) } : v);
+  download(json, `${name.replace(/[^\w\- ]+/g, '_')}.potes.json`, 'application/json');
+  projMsg('Arquivo do projeto baixado.');
+};
+$('projImport').onclick = () => $('projFile').click();
+$('projFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const sn = JSON.parse(await f.text(), (k, v) => v && typeof v === 'object' && typeof v.__b64 === 'string' ? b64dec(v.__b64) : v);
+    if (sn.app !== 'potes-canelados') throw new Error('não é um arquivo deste app');
+    await applySnapshot(sn);
+    $('projName').value = sn.name || f.name.replace(/\.potes\.json$|\.json$/i, '');
+    projMsg(`Projeto aberto do arquivo ${f.name}. Clique em Salvar pra guardar no navegador.`);
+  } catch (err) { projMsg('Não consegui abrir esse arquivo: ' + err.message); }
+  e.target.value = '';
+});
+// autosalvamento: guarda o estado atual a cada mudança e recupera ao abrir a página
+function autosave() {
+  if (!autoReady) return;
+  clearTimeout(autoTimer);
+  autoTimer = setTimeout(() => { db.put(AUTO, { ...snapshot($('projName').value.trim()), projName: $('projName').value.trim() }).catch(console.error); }, 1200);
+}
+(async () => {
+  try {
+    await refreshProjList();
+    const sn = await db.get(AUTO);
+    if (sn) { await applySnapshot(sn); $('projName').value = sn.projName || ''; projMsg('Continuei de onde você parou.'); }
+  } catch (e) { console.error(e); }
+  autoReady = true;
+})();
+
+// ---------------- exportação ----------------
+function download(data, name, type) {
+  const url = URL.createObjectURL(new Blob([data], { type }));
+  const el = document.createElement('a'); el.href = url; el.download = name; el.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+function writeSTL(geos, name) {
+  let tris = 0;
+  const flat = geos.map(g => { const ng = g.index ? g.toNonIndexed() : g; tris += ng.attributes.position.count / 3; return ng; });
+  const buf = new ArrayBuffer(84 + tris * 50);
+  const dv = new DataView(buf);
+  dv.setUint32(80, tris, true);
+  let o = 84;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), e = new THREE.Vector3();
+  const conv = v => v.set(v.x, -v.z, v.y);   // Y pra cima -> Z pra cima
+  for (const g of flat) {
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i += 3) {
+      conv(a.fromBufferAttribute(p, i)); conv(b.fromBufferAttribute(p, i + 1)); conv(c.fromBufferAttribute(p, i + 2));
+      n.subVectors(c, b).cross(e.subVectors(a, b)).normalize();
+      for (const v of [n, a, b, c]) { dv.setFloat32(o, v.x, true); dv.setFloat32(o + 4, v.y, true); dv.setFloat32(o + 8, v.z, true); o += 12; }
+      o += 2;
+    }
+  }
+  download(buf, name, 'model/stl');
+}
+const tag = p => `${Math.round(p.diam)}x${Math.round(p.height)}`;
+function dropToBed(geos) {
+  const box = new THREE.Box3();
+  geos.forEach(g => { g.computeBoundingBox(); box.union(g.boundingBox); });
+  geos.forEach(g => g.translate(-(box.max.x + box.min.x) / 2, -box.min.y, -(box.max.z + box.min.z) / 2));
+  return geos;
+}
+const lidPrint = b => dropToBed(b.lid.map(x => x.clone().rotateX(Math.PI)));
+const B = () => built[active];
+const pre = () => items.length > 1 ? `pote${active + 1}_` : '';
+
+// antes de baixar, garante que o encaixe de todos os potes já foi calculado
+document.querySelector('.exports').addEventListener('click', e => {
+  if (!e.target.closest('button')) return;
+  if (pending || connWait || built.some(b => b.conBusy)) {
+    clearTimeout(connWait); connWait = null; pending = false;
+    connForce = true; try { rebuild(); } finally { connForce = false; }
+  }
+  if (built.some(b => b.conBusy)) { e.stopPropagation(); alert('O encaixe do bichinho ainda está sendo preparado. Tente de novo em alguns segundos.'); }
+}, true);
+const plSep = b => !!b.pl.pocket;
+$('exPot').onclick = () => writeSTL(plSep(B()) ? B().pot : [...B().pot, ...B().plaque, ...B().text], `${pre()}pote_${tag(B().p)}.stl`);
+$('exPlaque').onclick = () => {
+  if (!B().plaque.length) return alert('Esse pote está sem plaquinha.');
+  // em pé, do jeito que encaixa no pote (curva) — imprime sem suporte
+  writeSTL(dropToBed([...B().plaque, ...B().text].map(g => g.clone())), `${pre()}plaquinha_${(B().p.text || 'nome').replace(/[^\w-]+/g, '_')}.stl`);
+};
+$('exLid').onclick = () => {
+  if (!B().lid.length) return alert('Esse pote está sem tampa.');
+  writeSTL(lidPrint(B()), `${pre()}tampa_${tag(B().p)}.stl`);
+};
+$('exAnimal').onclick = () => {
+  if (!B().animal.length) return alert('Nenhum bichinho nesse pote.');
+  writeSTL(dropToBed(B().animal.map(x => x.g.clone())), `${pre()}bichinho_${B().p.animal}_${Math.round(B().p.animalH)}mm.stl`);
+};
+$('exPin').onclick = () => {
+  if (B().pinInfo && B().pinInfo.fixed) return alert('O pino já faz parte do bichinho. Baixe o Bichinho STL.');
+  if (!B().pin.length) return alert(B().conMsg || 'Ligue o “Encaixe do bichinho na tampa” (precisa de tampa e bichinho).');
+  writeSTL(dropToBed(B().pin.map(x => x.clone())), `${pre()}pino_conector.stl`);
+};
+$('exLidAnimal').onclick = () => {
+  if (!B().lid.length) return alert('Esse pote está sem tampa.');
+  const y = B().p.lidT - 0.3;
+  writeSTL(dropToBed([...B().lid.map(x => x.clone()), ...B().animal.map(x => x.g.clone().translate(0, y, 0)), ...B().pin.map(x => x.clone())]), `${pre()}tampa_bichinho_${tag(B().p)}.stl`);
+};
+$('exTray').onclick = () => {
+  if (!tray) return alert('Ligue a “Bandeja de base” no Kit.');
+  writeSTL(dropToBed(tray.map(g => g.clone())), `bandeja_kit_${items.length}potes.stl`);
+};
+
+// 3MF: cada objeto (pote, tampa, bichinho, pino, bandeja) com uma parte por cor
+function meshXML(geos) {
+  const map = new Map(), V = [], T = [];
+  for (const g of geos) {
+    const ng = g.index ? g.toNonIndexed() : g, p = ng.attributes.position;
+    for (let i = 0; i < p.count; i += 3) {
+      const ids = [0, 1, 2].map(k => {
+        const X = p.getX(i + k), Y = -p.getZ(i + k), Z = p.getY(i + k);
+        const key = Math.round(X * 1e4) + ',' + Math.round(Y * 1e4) + ',' + Math.round(Z * 1e4);
+        let id = map.get(key);
+        if (id === undefined) { id = V.length; V.push([X, Y, Z]); map.set(key, id); }
+        return id;
+      });
+      if (ids[0] !== ids[1] && ids[1] !== ids[2] && ids[0] !== ids[2]) T.push(ids);
+    }
+  }
+  const f = v => +v.toFixed(4);
+  const box = new THREE.Box3();
+  V.forEach(v => box.expandByPoint(new THREE.Vector3(...v)));
+  const xml = '<mesh><vertices>' + V.map(v => `<vertex x="${f(v[0])}" y="${f(v[1])}" z="${f(v[2])}"/>`).join('') +
+    '</vertices><triangles>' + T.map(t => `<triangle v1="${t[0]}" v2="${t[1]}" v3="${t[2]}"/>`).join('') + '</triangles></mesh>';
+  return { xml, box };
+}
+$('ex3mf').onclick = () => {
+  const kit = readKit();
+  const objs = [];
+  built.forEach((b, k) => {
+    if (!b.pot.length) return;
+    const p = b.p, C = colorsOf(p), sfx = items.length > 1 ? ' ' + (k + 1) : '';
+    const potParts = [{ name: 'pote', geos: b.pot, color: C.pot }];
+    const plParts = [];
+    if (b.plaque.length) plParts.push({ name: 'plaquinha', geos: b.plaque, color: C.plaque });
+    if (b.text.length) plParts.push({ name: 'nome', geos: b.text, color: C.text });
+    if (plSep(b) && plParts.length) {
+      const all = dropToBed(plParts.flatMap(x => x.geos).map(g => g.clone()));
+      let i = 0;
+      objs.push({ name: 'pote' + sfx, parts: potParts });
+      objs.push({ name: 'plaquinha' + sfx, parts: plParts.map(x => ({ ...x, geos: x.geos.map(() => all[i++]) })) });
+    } else objs.push({ name: 'pote' + sfx, parts: [...potParts, ...plParts] });
+    if (b.lid.length) objs.push({ name: 'tampa' + sfx, parts: [{ name: 'tampa', geos: lidPrint(b), color: C.lid }] });
+    if (b.pin.length) objs.push({ name: 'pino' + sfx, parts: [{ name: 'pino', geos: dropToBed(b.pin.map(x => x.clone())), color: C.pin }] });
+    if (b.animal.length) {
+      const clones = b.animal.map(a => ({ g: a.g.clone(), color: partColor(p, a), main: a.role === 'main' }));
+      dropToBed(clones.map(x => x.g));
+      clones.sort((x, y) => y.main - x.main);   // cor principal primeiro, detalhes depois
+      const byColor = new Map();
+      for (const x of clones) { if (!byColor.has(x.color)) byColor.set(x.color, []); byColor.get(x.color).push(x.g); }
+      objs.push({ name: 'bichinho' + sfx, parts: [...byColor].map(([color, geos], i) => ({ name: 'bichinho_cor' + (i + 1), geos, color })) });
+    }
+  });
+  if (tray) objs.push({ name: 'bandeja', parts: [{ name: 'bandeja', geos: dropToBed(tray.map(g => g.clone())), color: kit.cTray.toUpperCase() }] });
+
+  const colors = [];
+  objs.forEach(o => o.parts.forEach(pt => { if (!colors.includes(pt.color)) colors.push(pt.color); }));
+  let id = 2, xC = 0, yC = 0, rowH = 0;
+  const objXml = [], itemsXml = [], cfg = [];
+  for (const o of objs) {
+    const box = new THREE.Box3(), comps = [], cfgParts = [];
+    for (const pt of o.parts) {
+      const m = meshXML(pt.geos);
+      box.union(m.box);
+      const ci = colors.indexOf(pt.color);
+      objXml.push(`<object id="${id}" name="${pt.name}" type="model" pid="1" pindex="${ci}">${m.xml}</object>`);
+      comps.push(`<component objectid="${id}"/>`);
+      cfgParts.push(`<part id="${id}" subtype="normal_part"><metadata key="name" value="${pt.name}"/><metadata key="extruder" value="${ci + 1}"/></part>`);
+      id++;
+    }
+    const aid = id++;
+    objXml.push(`<object id="${aid}" name="${o.name}" type="model"><components>${comps.join('')}</components></object>`);
+    const w = box.max.x - box.min.x, d = box.max.y - box.min.y;
+    if (xC > 0 && xC + w > 240) { xC = 0; yC += rowH + 8; rowH = 0; }
+    const tx = 10 + xC - box.min.x, ty = 10 + yC - box.min.y, tz = -box.min.z;
+    xC += w + 8; rowH = Math.max(rowH, d);
+    itemsXml.push(`<item objectid="${aid}" transform="1 0 0 0 1 0 0 0 1 ${tx.toFixed(3)} ${ty.toFixed(3)} ${tz.toFixed(3)}" printable="1"/>`);
+    cfg.push(`<object id="${aid}"><metadata key="name" value="${o.name}"/><metadata key="extruder" value="${colors.indexOf(o.parts[0].color) + 1}"/>${cfgParts.join('')}</object>`);
+  }
+  const model = `<?xml version="1.0" encoding="UTF-8"?>
+<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
+<metadata name="Title">Kit de potes canelados</metadata>
+<resources><basematerials id="1">${colors.map((col, i) => `<base name="Cor ${i + 1}" displaycolor="${col}FF"/>`).join('')}</basematerials>
+${objXml.join('\n')}
+</resources>
+<build>${itemsXml.join('')}</build>
+</model>`;
+  const files = {
+    '[Content_Types].xml': strToU8(`<?xml version="1.0" encoding="UTF-8"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="config" ContentType="application/xml"/></Types>`),
+    '_rels/.rels': strToU8(`<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>`),
+    '3D/3dmodel.model': strToU8(model),
+    'Metadata/model_settings.config': strToU8(`<?xml version="1.0" encoding="UTF-8"?>\n<config>\n${cfg.join('\n')}\n</config>`),
+  };
+  const name = items.length > 1 ? `kit_${items.length}potes.3mf` : `pote_colorido_${tag(items[0])}.3mf`;
+  download(zipSync(files), name, 'model/3mf');
+  alert('Cores no arquivo (ordem dos filamentos):\n' + colors.map((col, i) => `${i + 1}: ${col}`).join('\n'));
+};
+
+window.__dbg = { getLayout: () => layout(readKit()), getBuilt: () => built, getTray: () => tray, getItems: () => items, rebuild, schedule, loadModelInto, meshXML, signedVolume, parse3MF, paintState };
+</script>
+
+</body>
+</html>

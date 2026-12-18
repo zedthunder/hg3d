@@ -169,6 +169,7 @@
   /* ---------- ferramentas (árvore de nomes 3D, cortador 3D) ---------- */
   const TOOLS = {
     arvore: { title: 'Árvore de Nomes 3D', sub: 'Monte a árvore com os nomes do cliente e exporte STL/3MF para imprimir.', href: 'arvore.html' },
+    potes: { title: 'Gerador de Potes', sub: 'Pote canelado com tampa, plaquinha e bichinho em STL/3MF.', href: 'gerador-potes.html' },
     cortador: { title: 'Cortador 3D', sub: 'Corte modelos em peças, pinte por cor, adicione pinos e encaixes e exporte 3MF multicolor.', href: 'cortador-3d/index.html' },
   };
   const TOOL_KEY = 'hg-gestao-tool';
