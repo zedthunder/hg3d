@@ -199,6 +199,15 @@ kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:
         <div class="grid2"><button id="bSmartUndo" title="Desfaz a última mudança na seleção (Ctrl+Z)">↶ Voltar</button><button id="bSmartGrow">Expandir</button><button id="bSmartInv">Inverter</button><button id="bSmartClear">Limpar</button></div>
       </div>
       <div class="sec">
+        <h3>Achar o que faltou</h3>
+        <button id="bSmartHide" style="width:100%" title="Atalho: H">👁 Ocultar seleção (H)</button>
+        <p class="hint">Esconde o que já está selecionado e deixa à vista só o que falta. Com a seleção oculta, cada clique <b>soma</b>. Aperte <kbd>H</kbd> de novo para mostrar.</p>
+        <label>Tamanho das falhas: até <span id="smartNearLbl">2 mm</span></label>
+        <input id="smartNear" type="range" min="0.5" max="15" step="0.5" value="2">
+        <button id="bSmartNear" style="width:100%;margin-top:6px" title="Atalho: P">🧩 Preencher falhas próximas (P)</button>
+        <p class="hint">Soma à seleção as frestas e os pedacinhos soltos perto dela, até esse tamanho. Se pegar demais, <kbd>Ctrl</kbd>+<kbd>Z</kbd> e diminua.</p>
+      </div>
+      <div class="sec">
         <h3>Ações</h3>
         <button id="bSmartSplit" class="primary" style="width:100%">✂ Separar seleção como peça</button>
         <label style="display:flex;gap:6px;align-items:center;color:var(--txt)"><input id="smartCap" type="checkbox" checked style="width:auto"> Fechar os buracos (tampa)</label>
@@ -277,10 +286,18 @@ kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:
           <option value="angle">Superfície até a aresta</option>
           <option value="color">Mesma cor conectada</option>
           <option value="all">Parte conectada inteira</option>
+          <option value="near">Detalhes pequenos por proximidade</option>
         </select>
-        <label>Ângulo da aresta: <span id="fillAngLbl">10°</span></label>
-        <input id="fillAng" type="range" min="1" max="89" value="10">
-        <p class="hint">Clique numa face para preencher.</p>
+        <div id="fillAngBox">
+          <label>Ângulo da aresta: <span id="fillAngLbl">10°</span></label>
+          <input id="fillAng" type="range" min="1" max="89" value="10">
+          <p class="hint">Clique numa face para preencher.</p>
+        </div>
+        <div id="fillNearBox" style="display:none">
+          <label>Tamanho dos detalhes: até <span id="fillNearLbl">2 mm</span></label>
+          <input id="fillNear" type="range" min="0.5" max="15" step="0.5" value="2">
+          <p class="hint">Clique numa área já pintada (ex.: o cabelo ou o boné). Os detalhes pequenos dentro e em volta dela ficam com <b>a cor dessa área</b>. Se pegar demais, <kbd>Ctrl</kbd>+<kbd>Z</kbd> e diminua.</p>
+        </div>
         <button id="bPaintAll" style="width:100%">Pintar peça selecionada inteira</button>
         <button data-subdiv style="width:100%;margin-top:6px">Subdividir malha (mais detalhe)</button>
       </div>
@@ -367,7 +384,7 @@ const S = {
   palette: JSON.parse(localStorage.getItem('c3d_palette') || 'null') || ['#e8e8e8', '#222222', '#d32f2f', '#1976d2', '#fbc02d', '#388e3c'],
   cur: 1,
   gizmo: 'translate', plW: 200, plH: 200,
-  smooth: localStorage.getItem('c3d_smooth') !== '0', sels: new Map(), smartClick: 'set', smartMode: 'vale', smartAngs: { vale: 10, curv: 30 }, wire: false,
+  smooth: localStorage.getItem('c3d_smooth') !== '0', sels: new Map(), smartClick: 'set', hideSel: false, smartMode: 'vale', smartAngs: { vale: 10, curv: 30 }, wire: false,
 };
 let nextId = 1;
 let palRGB = [];
@@ -572,8 +589,12 @@ function buildGeom(pos, vid, bounds) {
   g.computeBoundsTree();
   return g;
 }
+// hidden faces are stored with a negative colour and dropped by the shader (no geometry rebuild)
+function hideShader(sh) { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', 'if (vColor.r < -0.5) discard;\n#include <color_fragment>'); }
+const hiding = () => S.hideSel && S.tool === 'smart';
 function wrapPart(o) {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0, side: THREE.DoubleSide, wireframe: S.wire });
+  mat.onBeforeCompile = hideShader; mat.customProgramCacheKey = () => 'c3d-hide';
   const mesh = new THREE.Mesh(o.geom, mat);
   mesh.userData.part = o; o.mesh = mesh; mesh.visible = o.visible;
   scene.add(mesh); refreshColors(o);
@@ -586,12 +607,13 @@ function newPart(pos, mat, name, id, vid, bounds) {
 // frees GPU buffers; three re-uploads them if an undo brings the geometry back
 function removePartMesh(p) { scene.remove(p.mesh); p.mesh.material.dispose(); p.geom.dispose(); }
 function posOf(p) { return p.geom.attributes.position.array; }
-function refreshColors(p, faces) {
+function refreshColors(p, faces, show) { // show: tint selected faces even while the selection is hidden
   const attr = p.geom.attributes.color, col = attr.array, mat = p.mat;
-  const sel = S.sels.get(p.geom) || null;
+  const sel = S.sels.get(p.geom) || null, hide = hiding() && !show;
   const w = f => {
     let c = palRGB[mat[f]] || palRGB[0], r = c.r, g = c.g, b = c.b;
-    if (sel && sel[f]) { r = r * 0.35 + 0.0; g = g * 0.35 + 0.45; b = b * 0.35 + 0.65; } // cyan tint
+    if (sel && sel[f] && hide) r = g = b = -1;
+    else if (sel && sel[f]) { r = r * 0.35 + 0.0; g = g * 0.35 + 0.45; b = b * 0.35 + 0.65; } // cyan tint
     const o = f * 9; for (let k = 0; k < 9; k += 3) { col[o + k] = r; col[o + k + 1] = g; col[o + k + 2] = b; }
   };
   if (faces) for (const f of faces) w(f); else for (let f = 0; f < mat.length; f++) w(f);
@@ -872,13 +894,15 @@ function pick(e) {
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
   const meshes = S.parts.filter(p => p.visible).map(p => p.mesh);
-  const hits = ray.intersectObjects(meshes, false);
+  const hid = hiding(); ray.firstHitOnly = !hid;
+  const hits = ray.intersectObjects(meshes, false); ray.firstHitOnly = true;
   for (const h of hits) {
     if (S.tool === 'cut' && $('#cutPreview').checked && clipPlane.distanceToPoint(h.point) < 0) continue;
     const p = h.object.userData.part;
-    const n = h.face.normal.clone();
+    if (hid && p.geom.attributes.color.array[3 * h.face.a] < -0.5) continue; // hidden: click goes through
+    const n = h.face.normal.clone(), fn = n.clone();
     if (n.dot(ray.ray.direction) > 0) n.negate();
-    return { part: p, face: Math.floor(h.face.a / 3), point: h.point, normal: n };
+    return { part: p, face: Math.floor(h.face.a / 3), point: h.point, normal: n, fn };
   }
   return null;
 }
@@ -1058,7 +1082,7 @@ function brushFaces(hit, R, cosL) {
   const p = hit.part, pos = posOf(p), R2 = R * R, pt = hit.point;
   const bvh = p.geom.boundsTree, idx = p.geom.index;
   if (cosL == null && bvh && idx) {
-    _sph.set(pt, R); const out = [], n = hit.normal, ia = idx.array;
+    _sph.set(pt, R); const out = [], n = hit.fn || hit.normal, ia = idx.array;
     bvh.shapecast({
       intersectsBounds: box => _sph.intersectsBox(box),
       intersectsTriangle: (tri, t) => {
@@ -1087,11 +1111,19 @@ function smartBrushAt(hit, erase) {
   const sel = ensureSel(p), v = erase ? 0 : 1;
   const changed = brushFaces(hit, +$('#smartBrushR').value, null).filter(f => sel[f] !== v);
   changed.forEach(f => sel[f] = v);
-  if (changed.length) { refreshColors(p, changed); smartInfo(); }
+  if (changed.length) { refreshColors(p, changed, true); smartInfo(); } // hidden only on release, or the brush would dig through
 }
 function fillAt(hit) {
   const p = hit.part, mode = $('#fillMode').value, cosL = Math.cos(+$('#fillAng').value * Math.PI / 180);
   const m0 = p.mat[hit.face];
+  if (mode === 'near') {
+    const reg = new Uint8Array(p.mat.length);
+    for (const f of bfs(p.geom, hit.face, (f, h) => p.mat[h] === m0)) reg[f] = 1;
+    const add = nearFill(p, reg, +$('#fillNear').value).filter(f => p.mat[f] !== m0);
+    add.forEach(f => p.mat[f] = m0); refreshColors(p, add); markDirty();
+    toast(add.length ? `${add.length.toLocaleString()} triângulos preenchidos` : 'Nenhum detalhe desse tamanho por perto');
+    return;
+  }
   const acc = mode === 'angle' ? (f, h, A) => dotN(A, f, h) >= cosL
     : mode === 'vale' ? valleyOk(cosL)
     : mode === 'color' ? (f, h) => p.mat[h] === m0
@@ -1497,7 +1529,7 @@ function selParts() { // parts that currently have selected faces, in list order
 function smartPart() { return selParts()[0] || null; }
 function smartClear() { const ps = selParts(); if (ps.length) selPush(); S.sels.clear(); ps.forEach(p => refreshColors(p)); smartInfo(); }
 // selection history (separate from the model undo, so a wrong click never costs the whole selection)
-const selHist = []; let lastHistT = 0;
+const selHist = []; let lastHistT = 0, painting = false;
 function selPush() {
   selHist.push({ sels: [...S.sels].map(([g, a]) => [g, a.slice()]), t: performance.now() });
   if (selHist.length > 30) selHist.shift();
@@ -1511,7 +1543,8 @@ function selUndo() {
   smartInfo(); return true;
 }
 function smartInfo() {
-  const ps = selParts(), n = ps.reduce((a, p) => a + selCount(S.sels.get(p.geom)), 0);
+  const ps = selParts(); if (S.hideSel && !ps.length && !painting) { S.hideSel = false; syncHide(); }
+  const n = ps.reduce((a, p) => a + selCount(S.sels.get(p.geom)), 0);
   $('#smartInfo').textContent = !n ? 'Nada selecionado'
     : ps.length === 1 ? `${n.toLocaleString()} triângulos selecionados em "${ps[0].name}"`
     : `${n.toLocaleString()} triângulos selecionados em ${ps.length} peças (${ps.map(p => p.name).join(', ')})`;
@@ -1634,6 +1667,89 @@ function despeckle(p, lock) {
   }
   return changed;
 }
+// Distance over the surface from a set of seeds, up to lim. seeds: [face, startDistance, ...]
+function surfDist(p, seeds, lim, inside) {
+  const A = getAdj(p.geom), nb = A.nb, cen = A.cen, dist = new Float32Array(A.F).fill(Infinity);
+  let lo = 0; for (let i = 1; i < seeds.length; i += 2) if (seeds[i] < lo) lo = seeds[i];
+  const step = Math.max(1e-6, (lim - lo) / 64), B = [];
+  const push = (f, d) => { if (d > lim || d >= dist[f]) return; dist[f] = d; const k = Math.floor((d - lo) / step); (B[k] || (B[k] = [])).push(f, d); };
+  for (let i = 0; i < seeds.length; i += 2) push(seeds[i], seeds[i + 1]);
+  for (let k = 0; k < B.length; k++) {
+    const q = B[k]; if (!q) continue;
+    for (let i = 0; i < q.length; i += 2) {
+      const f = q[i], d = Math.fround(q[i + 1]); if (d > dist[f]) continue;
+      for (let e = 0; e < 3; e++) {
+        const h = nb[3 * f + e]; if (h < 0 || !inside(h)) continue;
+        push(h, d + Math.hypot(cen[3 * h] - cen[3 * f], cen[3 * h + 1] - cen[3 * f + 1], cen[3 * h + 2] - cen[3 * f + 2]));
+      }
+    }
+    B[k] = null;
+  }
+  return dist;
+}
+// Faces to add so that gaps up to `size` mm wide next to the marked faces, and small loose bits
+// near them, become marked too. A real border (one with a large free area behind it) does not move.
+function nearFill(p, sel, size) {
+  const A = getAdj(p.geom), { nb, cen, F } = A, pos = posOf(p), r = size / 2, out = [], seeds = [];
+  const a = new V3(), b = new V3(), c = new V3(), ln = new THREE.Line3();
+  for (let f = 0; f < F; f++) if (!sel[f]) {
+    let d = Infinity;
+    for (let e = 0; e < 3; e++) {
+      const h = nb[3 * f + e]; if (h < 0 || !sel[h]) continue;
+      a.fromArray(pos, 9 * f + 3 * e); b.fromArray(pos, 9 * f + 3 * ((e + 1) % 3)); c.fromArray(cen, 3 * f);
+      ln.set(a, b).closestPointToPoint(c, true, _cp); d = Math.min(d, _cp.distanceTo(c));
+    }
+    if (d < Infinity) seeds.push(f, d);
+  }
+  // 1) grow by half the gap, then shrink back from what was not reached: only narrow gaps stay filled
+  const free = f => !sel[f], got = new Uint8Array(F);
+  if (seeds.length) {
+    const d1 = surfDist(p, seeds, r, free), back = [];
+    for (let f = 0; f < F; f++) if (!sel[f] && d1[f] === Infinity) {
+      let m = Infinity;
+      for (let e = 0; e < 3; e++) { const h = nb[3 * f + e]; if (h >= 0 && d1[h] < Infinity) m = Math.min(m, d1[h] + Math.hypot(cen[3 * h] - cen[3 * f], cen[3 * h + 1] - cen[3 * f + 1], cen[3 * h + 2] - cen[3 * f + 2])); }
+      if (m < Infinity) back.push(f, r - m);
+    }
+    const d2 = surfDist(p, back, r, free);
+    for (let f = 0; f < F; f++) if (d1[f] < Infinity && d2[f] === Infinity) { got[f] = 1; out.push(f); }
+  }
+  // 2) loose bits: small leftover islands, connected to nothing else, with a marked face close by
+  const seen = new Uint8Array(F), bvh = p.geom.boundsTree, ia = p.geom.index && p.geom.index.array, box = new THREE.Box3(), q = new V3();
+  const marked = (pt, R) => {
+    _sph.set(pt, R);
+    return bvh.shapecast({
+      intersectsBounds: bx => _sph.intersectsBox(bx),
+      intersectsTriangle: (tri, t) => { const f = Math.floor(ia[3 * t] / 3); return !!(sel[f] || got[f]) && tri.closestPointToPoint(pt, _cp).distanceTo(pt) <= R; },
+    });
+  };
+  for (let f0 = 0; f0 < F; f0++) {
+    if (sel[f0] || got[f0] || seen[f0]) continue;
+    const comp = [f0]; seen[f0] = 1; box.makeEmpty(); let touch = false, big = false;
+    for (let i = 0; i < comp.length; i++) {
+      const f = comp[i];
+      if (!big) { for (let k = 0; k < 9; k += 3) box.expandByPoint(q.fromArray(pos, 9 * f + k)); big = box.min.distanceTo(box.max) > size * 1.5; }
+      for (let e = 0; e < 3; e++) { const h = nb[3 * f + e]; if (h < 0) continue; if (sel[h] || got[h]) touch = true; else if (!seen[h]) { seen[h] = 1; comp.push(h); } }
+    }
+    if (big) continue;
+    if (!touch && bvh && ia) for (let i = 0, st = Math.max(1, comp.length >> 4); i < comp.length && !touch; i += st) touch = marked(q.fromArray(cen, 3 * comp[i]), size);
+    if (touch) for (const f of comp) out.push(f);
+  }
+  return out;
+}
+function smartNear() {
+  const ps = selParts(); if (!ps.length) return toast('Selecione uma região com o Smart');
+  busy(() => {
+    selPush(); let n = 0;
+    for (const p of ps) { const sel = S.sels.get(p.geom), add = nearFill(p, sel, +$('#smartNear').value); add.forEach(f => sel[f] = 1); n += add.length; refreshColors(p, add); }
+    if (!n) selHist.pop();
+    smartInfo(); toast(n ? `${n.toLocaleString()} triângulos somados à seleção` : 'Nenhuma falha desse tamanho por perto');
+  }, 'Procurando falhas…');
+}
+function setHideSel(on) {
+  if (on && !selParts().length) return toast('Selecione uma região com o Smart');
+  S.hideSel = on; syncHide(); selParts().forEach(p => refreshColors(p));
+}
+function syncHide() { const b = $('#bSmartHide'); b.classList.toggle('primary', S.hideSel); b.textContent = S.hideSel ? '👁 Mostrar seleção (H)' : '👁 Ocultar seleção (H)'; }
 function smartGrow() {
   const ps = selParts(); if (!ps.length) return; selPush();
   for (const p of ps) {
@@ -2174,7 +2290,8 @@ function updateUI() {
 function deletePart(p) { pushHistory(); removePartMesh(p); S.parts = S.parts.filter(x => x !== p); if (S.selected === p.id) S.selected = null; updateUI(); updatePlane(); }
 
 function setTool(t) {
-  S.tool = t;
+  const was = hiding(); S.tool = t;
+  if (was !== hiding()) selParts().forEach(p => refreshColors(p));
   $$('#rail button').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
   $$('.tool').forEach(b => b.classList.toggle('on', b.dataset.panel === t));
   ring.visible = false;
@@ -2245,6 +2362,9 @@ $('#smartBrushR').oninput = e => $('#smartBrushLbl').textContent = e.target.valu
 $('#smartAng').oninput = e => { $('#smartAngLbl').textContent = e.target.value + '°'; if (S.smartAngs[S.smartMode] != null) S.smartAngs[S.smartMode] = +e.target.value; };
 syncSmartMode();
 $('#smartBarrier').onchange = updatePlane;
+$('#bSmartHide').onclick = () => setHideSel(!S.hideSel); $('#bSmartNear').onclick = smartNear;
+for (const id of ['smartNear', 'fillNear']) $('#' + id).oninput = e => $('#' + id + 'Lbl').textContent = e.target.value + ' mm';
+$('#fillMode').onchange = e => { const nr = e.target.value === 'near'; $('#fillNearBox').style.display = nr ? '' : 'none'; $('#fillAngBox').style.display = nr ? 'none' : ''; };
 $('#bSmartUndo').onclick = selUndo; $('#bSmartGrow').onclick = smartGrow; $('#bSmartInv').onclick = smartInvert; $('#bSmartClear').onclick = smartClear;
 $('#bSmartPaint').onclick = smartPaint; $('#bSmartSplit').onclick = smartSplit; $('#bSmartDelete').onclick = smartDelete;
 $('#bDespeckle').onclick = () => {
@@ -2321,7 +2441,7 @@ $('#bPaintAll').onclick = () => { const p = selPart(); if (!p) return toast('Sel
 
 // pointer interaction (capture phase so it runs before OrbitControls)
 const cv = renderer.domElement;
-let down = null, painting = false, hoverRaf = 0, lastMove = null, stroke = null;
+let down = null, hoverRaf = 0, lastMove = null, stroke = null;
 cv.addEventListener('pointerdown', e => {
   down = { x: e.clientX, y: e.clientY, b: e.button, gizmo: !!(tc.object && tc.axis) };
   if (e.button !== 0) return;
@@ -2359,6 +2479,7 @@ cv.addEventListener('pointermove', e => {
 });
 cv.addEventListener('pointerup', e => {
   const wasPaint = painting; painting = false; controls.enabled = true;
+  if (wasPaint === 'sel' && hiding()) { selParts().forEach(p => refreshColors(p)); smartInfo(); }
   if (wasPaint === true) {
     const st = stroke; stroke = null;
     if (st && $('#brushPrec').checked) { try { refineStroke(st); } catch (err) { console.error(err); } }
@@ -2374,7 +2495,7 @@ cv.addEventListener('pointerup', e => {
       const hit = pick(e); if (hit) cnAdd(hit);
     } else if (S.tool === 'smart') {
       const hit = pick(e);
-      const mode = e.shiftKey ? 'add' : (e.ctrlKey || e.metaKey) ? 'sub' : S.smartClick;
+      const mode = e.shiftKey ? 'add' : (e.ctrlKey || e.metaKey) ? 'sub' : hiding() ? 'add' : S.smartClick;
       if (hit) smartAt(hit, mode);
       else if (mode === 'set') smartClear();
     }
@@ -2401,6 +2522,7 @@ addEventListener('keydown', e => {
   if (k === 'v') setTool('view'); else if (k === 'c') setTool('cut'); else if (k === 'b') setTool('paint'); else if (k === 'g') setTool('fill'); else if (k === 's') setTool('smart'); else if (k === 'k') setTool('conn');
   else if (k === 'w' && S.tool === 'cut') setGizmo('translate'); else if (k === 'e' && S.tool === 'cut') setGizmo('rotate');
   else if (k === 'f') frameAll();
+  else if (k === 'h' && S.tool === 'smart') setHideSel(!S.hideSel); else if (k === 'p' && S.tool === 'smart') smartNear();
   else if (k === '[' || k === ']') { const el = $('#brush'); el.value = Math.max(0.5, Math.min(60, +el.value * (k === ']' ? 1.25 : 0.8))).toFixed(1); el.oninput({ target: el }); }
   else if (k === 'delete') { if (S.tool === 'smart' && smartPart()) smartDelete(); else { const p = selPart(); if (p) deletePart(p); } }
   else if (k === 'escape') { if (S.tool === 'smart' && selParts().length) smartClear(); else { S.selected = null; updateUI(); updatePlane(); } }
@@ -2415,7 +2537,7 @@ addEventListener('dragleave', e => { if (!e.relatedTarget) drop.classList.remove
 addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); const fs = [...e.dataTransfer.files]; if (fs.length) loadFiles(fs); });
 
 renderPalette(); updateUI(); setTool('view');
-window.__c3d = { S, cutPart, doCut, setTool, loadSample, model3MF, loadFiles, getAdj, parse3MF, smartAt, smartSplit, smartDelete, refineStroke, compact, cnAdd, cnApply, CN, cnRefresh, planeGroup, planeNormal, currentD, setOrientationPrint, updatePlane, pick };
+window.__c3d = { S, nearFill, smartNear, setHideSel, newPart, frameAll, fillAt, camera, updateUI, cutPart, doCut, setTool, loadSample, model3MF, loadFiles, getAdj, parse3MF, smartAt, smartSplit, smartDelete, refineStroke, compact, cnAdd, cnApply, CN, cnRefresh, planeGroup, planeNormal, currentD, setOrientationPrint, updatePlane, pick };
 </script>
 </body>
 </html>
