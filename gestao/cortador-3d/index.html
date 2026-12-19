@@ -266,6 +266,12 @@ kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:
         <label style="display:flex;gap:6px;align-items:center;color:var(--txt)"><input id="brushEdge" type="checkbox" style="width:auto"> Parar em arestas vivas</label>
         <label>Ângulo da aresta: <span id="brushAngLbl">30°</span></label>
         <input id="brushAng" type="range" min="1" max="89" value="30">
+        <h3 style="margin-top:14px">Preencher pequenos espaços</h3>
+        <label>Tamanho dos espaços: até <span id="paintNearLbl">2 mm</span></label>
+        <input id="paintNear" type="range" min="0.5" max="15" step="0.5" value="2">
+        <label>Alcance em volta do mouse: <span id="paintReachLbl">30 mm</span></label>
+        <input id="paintReach" type="range" min="5" max="300" step="5" value="30">
+        <p class="hint">Pare o mouse em cima da área pintada (ex.: o cabelo) e aperte <kbd>P</kbd>: as falhas pequenas em volta ficam com a cor dela. Se pegar demais, <kbd>Ctrl</kbd>+<kbd>Z</kbd> e diminua.</p>
         <p class="hint">Arraste sobre a peça para pintar. Segure <kbd>Shift</kbd> para apagar (volta à cor 1).</p>
         <button data-subdiv style="width:100%">Subdividir malha (mais detalhe)</button>
       </div>
@@ -286,7 +292,7 @@ kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:
           <option value="angle">Superfície até a aresta</option>
           <option value="color">Mesma cor conectada</option>
           <option value="all">Parte conectada inteira</option>
-          <option value="near">Detalhes pequenos por proximidade</option>
+          <option value="near">Preencher pequenos espaços (proximidade)</option>
         </select>
         <div id="fillAngBox">
           <label>Ângulo da aresta: <span id="fillAngLbl">10°</span></label>
@@ -296,6 +302,8 @@ kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:
         <div id="fillNearBox" style="display:none">
           <label>Tamanho dos detalhes: até <span id="fillNearLbl">2 mm</span></label>
           <input id="fillNear" type="range" min="0.5" max="15" step="0.5" value="2">
+          <label>Alcance em volta do mouse: <span id="fillReachLbl">30 mm</span></label>
+          <input id="fillReach" type="range" min="5" max="300" step="5" value="30">
           <p class="hint">Clique numa área já pintada (ex.: o cabelo ou o boné). Os detalhes pequenos dentro e em volta dela ficam com <b>a cor dessa área</b>. Se pegar demais, <kbd>Ctrl</kbd>+<kbd>Z</kbd> e diminua.</p>
         </div>
         <button id="bPaintAll" style="width:100%">Pintar peça selecionada inteira</button>
@@ -501,6 +509,7 @@ function loadProject(d) {
   S.parts.forEach(removePartMesh); S.parts = []; S.sels.clear(); S.selected = null;
   undoStack.length = 0; redoStack.length = 0; selHist.length = 0;
   if (Array.isArray(d.palette) && d.palette.length) { S.palette = d.palette.slice(); S.cur = Math.min(S.cur, S.palette.length - 1); }
+  updatePalRGB(); // before the parts are coloured
   if (d.area) { S.area = { ...d.area }; rebuildBed(); syncAreaInputs(); }
   for (const q of d.parts) {
     const np = newPart(q.pos, q.mat, q.name, q.id, q.vid || undefined);
@@ -1116,14 +1125,7 @@ function smartBrushAt(hit, erase) {
 function fillAt(hit) {
   const p = hit.part, mode = $('#fillMode').value, cosL = Math.cos(+$('#fillAng').value * Math.PI / 180);
   const m0 = p.mat[hit.face];
-  if (mode === 'near') {
-    const reg = new Uint8Array(p.mat.length);
-    for (const f of bfs(p.geom, hit.face, (f, h) => p.mat[h] === m0)) reg[f] = 1;
-    const add = nearFill(p, reg, +$('#fillNear').value).filter(f => p.mat[f] !== m0);
-    add.forEach(f => p.mat[f] = m0); refreshColors(p, add); markDirty();
-    toast(add.length ? `${add.length.toLocaleString()} triângulos preenchidos` : 'Nenhum detalhe desse tamanho por perto');
-    return;
-  }
+  if (mode === 'near') return nearPaint(p, hit.face, hit.point);
   const acc = mode === 'angle' ? (f, h, A) => dotN(A, f, h) >= cosL
     : mode === 'vale' ? valleyOk(cosL)
     : mode === 'color' ? (f, h) => p.mat[h] === m0
@@ -1687,6 +1689,25 @@ function surfDist(p, seeds, lim, inside) {
   }
   return dist;
 }
+// "is there a marked face within about R mm?" answered from a coarse grid (exact search would visit
+// thousands of triangles per question on dense models). Big triangles are checked one by one.
+function nearIndex(p, R) {
+  const pos = posOf(p), cell = R / 2, cells = new Set(), big = [], tri = new THREE.Triangle(), box = p.geom.boundingBox, q = new V3();
+  const K = (x, y, z) => (Math.floor((x - box.min.x) / cell) + 4) + 8192 * (Math.floor((y - box.min.y) / cell) + 4) + 67108864 * (Math.floor((z - box.min.z) / cell) + 4);
+  return {
+    add(f) {
+      const o = 9 * f; let m = 0;
+      for (let k = 0; k < 3; k++) { const a = o + 3 * k, b = o + 3 * ((k + 1) % 3); cells.add(K(pos[a], pos[a + 1], pos[a + 2])); m = Math.max(m, Math.abs(pos[a] - pos[b]), Math.abs(pos[a + 1] - pos[b + 1]), Math.abs(pos[a + 2] - pos[b + 2])); }
+      if (m > cell) big.push(f);
+    },
+    near(x, y, z) {
+      for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (let k = -1; k < 2; k++) if (cells.has(K(x + i * cell, y + j * cell, z + k * cell))) return true;
+      q.set(x, y, z);
+      for (const f of big) { tri.a.fromArray(pos, 9 * f); tri.b.fromArray(pos, 9 * f + 3); tri.c.fromArray(pos, 9 * f + 6); if (tri.closestPointToPoint(q, _cp).distanceToSquared(q) <= R * R) return true; }
+      return false;
+    },
+  };
+}
 // Faces to add so that gaps up to `size` mm wide next to the marked faces, and small loose bits
 // near them, become marked too. A real border (one with a large free area behind it) does not move.
 function nearFill(p, sel, size) {
@@ -1714,14 +1735,8 @@ function nearFill(p, sel, size) {
     for (let f = 0; f < F; f++) if (d1[f] < Infinity && d2[f] === Infinity) { got[f] = 1; out.push(f); }
   }
   // 2) loose bits: small leftover islands, connected to nothing else, with a marked face close by
-  const seen = new Uint8Array(F), bvh = p.geom.boundsTree, ia = p.geom.index && p.geom.index.array, box = new THREE.Box3(), q = new V3();
-  const marked = (pt, R) => {
-    _sph.set(pt, R);
-    return bvh.shapecast({
-      intersectsBounds: bx => _sph.intersectsBox(bx),
-      intersectsTriangle: (tri, t) => { const f = Math.floor(ia[3 * t] / 3); return !!(sel[f] || got[f]) && tri.closestPointToPoint(pt, _cp).distanceTo(pt) <= R; },
-    });
-  };
+  const seen = new Uint8Array(F), box = new THREE.Box3(), q = new V3(); let ix = null;
+  const marked = f => { if (!ix) { ix = nearIndex(p, size); for (let g = 0; g < F; g++) if (sel[g] || got[g]) ix.add(g); } return ix.near(cen[3 * f], cen[3 * f + 1], cen[3 * f + 2]); };
   for (let f0 = 0; f0 < F; f0++) {
     if (sel[f0] || got[f0] || seen[f0]) continue;
     const comp = [f0]; seen[f0] = 1; box.makeEmpty(); let touch = false, big = false;
@@ -1731,10 +1746,53 @@ function nearFill(p, sel, size) {
       for (let e = 0; e < 3; e++) { const h = nb[3 * f + e]; if (h < 0) continue; if (sel[h] || got[h]) touch = true; else if (!seen[h]) { seen[h] = 1; comp.push(h); } }
     }
     if (big) continue;
-    if (!touch && bvh && ia) for (let i = 0, st = Math.max(1, comp.length >> 4); i < comp.length && !touch; i += st) touch = marked(q.fromArray(cen, 3 * comp[i]), size);
+    if (!touch) for (let i = 0, st = Math.max(1, comp.length >> 4); i < comp.length && !touch; i += st) touch = marked(comp[i]);
     if (touch) for (const f of comp) out.push(f);
   }
   return out;
+}
+// Paints the small gaps and specks around the clicked area with its own colour. Every face of that
+// colour counts as border (a sliver between two locks of hair closes), but only what links up with
+// the clicked area is painted, so an eyebrow of the same colour far away is left alone.
+function nearFaces(p, f0, size, pt, reach) {
+  const A = getAdj(p.geom), { nb, cen, F } = A, m0 = p.mat[f0], reg = new Uint8Array(F);
+  for (let f = 0; f < F; f++) if (p.mat[f] === m0) reg[f] = 1;
+  const add = nearFill(p, reg, size), isAdd = new Uint8Array(F), on = new Uint8Array(F), seen = new Uint8Array(F);
+  for (const f of add) isAdd[f] = 1;
+  // separate bits, keeping the ones within reach of the pointer
+  let bits = []; const R2 = reach * reach;
+  for (const f1 of add) {
+    if (seen[f1]) continue;
+    const comp = [f1]; seen[f1] = 1; let inR = !pt;
+    for (let i = 0; i < comp.length; i++) {
+      const f = comp[i];
+      if (!inR) inR = (cen[3 * f] - pt.x) ** 2 + (cen[3 * f + 1] - pt.y) ** 2 + (cen[3 * f + 2] - pt.z) ** 2 <= R2;
+      for (let e = 0; e < 3; e++) { const h = nb[3 * f + e]; if (h >= 0 && isAdd[h] && !seen[h]) { seen[h] = 1; comp.push(h); } }
+    }
+    if (inR) bits.push(comp); else for (const f of comp) isAdd[f] = 0;
+  }
+  const ix = nearIndex(p, size), st = [];
+  const reachFace = f => { if (!on[f]) { on[f] = 1; st.push(f); ix.add(f); } };
+  const flood = () => { while (st.length) { const f = st.pop(); for (let e = 0; e < 3; e++) { const h = nb[3 * f + e]; if (h >= 0 && (reg[h] || isAdd[h])) reachFace(h); } } };
+  reachFace(f0); flood();
+  // bits not joined to the clicked area through the mesh: take those right next to it, and go on from them
+  const close = c => { for (let i = 0, n = Math.max(1, c.length >> 4); i < c.length; i += n) if (ix.near(cen[3 * c[i]], cen[3 * c[i] + 1], cen[3 * c[i] + 2])) return true; return false; };
+  for (let again = true; again;) {
+    again = false;
+    bits = bits.filter(c => { if (on[c[0]]) return false; if (!close(c)) return true; c.forEach(reachFace); flood(); again = true; return false; });
+  }
+  return add.filter(f => isAdd[f] && on[f]);
+}
+function nearPaint(p, f0, pt) {
+  const add = nearFaces(p, f0, +$('#fillNear').value, pt, +$('#fillReach').value), m0 = p.mat[f0];
+  add.forEach(f => p.mat[f] = m0); refreshColors(p, add); markDirty();
+  toast(add.length ? `${add.length.toLocaleString()} triângulos preenchidos` : 'Nenhum espaço desse tamanho por perto. Aumente o tamanho.');
+  return add.length;
+}
+function nearAtCursor() {
+  const hit = lastMove && !painting ? pick(lastMove) : null;
+  if (!hit) return toast('Pare o mouse em cima da área (ex.: o cabelo) e aperte P');
+  busy(() => { pushHistory(); if (!nearPaint(hit.part, hit.face, hit.point)) { undoStack.pop(); updateUI(); } }, 'Preenchendo…');
 }
 function smartNear() {
   const ps = selParts(); if (!ps.length) return toast('Selecione uma região com o Smart');
@@ -2295,7 +2353,7 @@ function setTool(t) {
   $$('#rail button').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
   $$('.tool').forEach(b => b.classList.toggle('on', b.dataset.panel === t));
   ring.visible = false;
-  $('#stTip').textContent = { view: 'Clique para selecionar', smart: 'Clique numa região · Shift adiciona · Ctrl remove', cut: 'Arraste as alças do plano e clique em Cortar · duplo clique posiciona o plano', paint: 'Arraste para pintar · Shift apaga', fill: 'Clique para preencher', conn: 'Clique onde as peças se encostam para marcar um conector' }[t];
+  $('#stTip').textContent = { view: 'Clique para selecionar', smart: 'Clique numa região · Shift adiciona · Ctrl remove', cut: 'Arraste as alças do plano e clique em Cortar · duplo clique posiciona o plano', paint: 'Arraste para pintar · Shift apaga · P preenche pequenos espaços', fill: 'Clique para preencher', conn: 'Clique onde as peças se encostam para marcar um conector' }[t];
   cnGroup.visible = t === 'conn';
   renderer.domElement.style.cursor = (t === 'paint' || (t === 'smart' && $('#smartBrush').checked)) ? 'none' : (t === 'fill' || t === 'smart' || t === 'conn') ? 'crosshair' : 'default';
   updatePlane();
@@ -2363,7 +2421,8 @@ $('#smartAng').oninput = e => { $('#smartAngLbl').textContent = e.target.value +
 syncSmartMode();
 $('#smartBarrier').onchange = updatePlane;
 $('#bSmartHide').onclick = () => setHideSel(!S.hideSel); $('#bSmartNear').onclick = smartNear;
-for (const id of ['smartNear', 'fillNear']) $('#' + id).oninput = e => $('#' + id + 'Lbl').textContent = e.target.value + ' mm';
+$('#smartNear').oninput = e => $('#smartNearLbl').textContent = e.target.value + ' mm';
+for (const ids of [['fillNear', 'paintNear'], ['fillReach', 'paintReach']]) for (const id of ids) $('#' + id).oninput = e => ids.forEach(k => { $('#' + k).value = e.target.value; $('#' + k + 'Lbl').textContent = e.target.value + ' mm'; });
 $('#fillMode').onchange = e => { const nr = e.target.value === 'near'; $('#fillNearBox').style.display = nr ? '' : 'none'; $('#fillAngBox').style.display = nr ? 'none' : ''; };
 $('#bSmartUndo').onclick = selUndo; $('#bSmartGrow').onclick = smartGrow; $('#bSmartInv').onclick = smartInvert; $('#bSmartClear').onclick = smartClear;
 $('#bSmartPaint').onclick = smartPaint; $('#bSmartSplit').onclick = smartSplit; $('#bSmartDelete').onclick = smartDelete;
@@ -2522,7 +2581,7 @@ addEventListener('keydown', e => {
   if (k === 'v') setTool('view'); else if (k === 'c') setTool('cut'); else if (k === 'b') setTool('paint'); else if (k === 'g') setTool('fill'); else if (k === 's') setTool('smart'); else if (k === 'k') setTool('conn');
   else if (k === 'w' && S.tool === 'cut') setGizmo('translate'); else if (k === 'e' && S.tool === 'cut') setGizmo('rotate');
   else if (k === 'f') frameAll();
-  else if (k === 'h' && S.tool === 'smart') setHideSel(!S.hideSel); else if (k === 'p' && S.tool === 'smart') smartNear();
+  else if (k === 'h' && S.tool === 'smart') setHideSel(!S.hideSel); else if (k === 'p' && S.tool === 'smart') smartNear(); else if (k === 'p' && (S.tool === 'paint' || S.tool === 'fill')) nearAtCursor();
   else if (k === '[' || k === ']') { const el = $('#brush'); el.value = Math.max(0.5, Math.min(60, +el.value * (k === ']' ? 1.25 : 0.8))).toFixed(1); el.oninput({ target: el }); }
   else if (k === 'delete') { if (S.tool === 'smart' && smartPart()) smartDelete(); else { const p = selPart(); if (p) deletePart(p); } }
   else if (k === 'escape') { if (S.tool === 'smart' && selParts().length) smartClear(); else { S.selected = null; updateUI(); updatePlane(); } }
@@ -2537,7 +2596,7 @@ addEventListener('dragleave', e => { if (!e.relatedTarget) drop.classList.remove
 addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); const fs = [...e.dataTransfer.files]; if (fs.length) loadFiles(fs); });
 
 renderPalette(); updateUI(); setTool('view');
-window.__c3d = { S, nearFill, smartNear, setHideSel, newPart, frameAll, fillAt, camera, updateUI, cutPart, doCut, setTool, loadSample, model3MF, loadFiles, getAdj, parse3MF, smartAt, smartSplit, smartDelete, refineStroke, compact, cnAdd, cnApply, CN, cnRefresh, planeGroup, planeNormal, currentD, setOrientationPrint, updatePlane, pick };
+window.__c3d = { S, nearFill, nearFaces, smartNear, setHideSel, newPart, frameAll, fillAt, camera, updateUI, cutPart, doCut, setTool, loadSample, model3MF, loadFiles, getAdj, parse3MF, smartAt, smartSplit, smartDelete, refineStroke, compact, cnAdd, cnApply, CN, cnRefresh, planeGroup, planeNormal, currentD, setOrientationPrint, updatePlane, pick };
 </script>
 </body>
 </html>
