@@ -169,6 +169,7 @@
       <select id="conMode">
         <option value="loose">Pino solto — furo na tampa e no bichinho</option>
         <option value="fixed">Pino preso no bichinho — furo só na tampa</option>
+        <option value="base">Base encaixada — rebaixo na tampa no formato da base</option>
       </select>
       <div class="hint" id="conStatus"></div>
     </div>
@@ -245,6 +246,8 @@ const PARAMS = [
   { fs:'fsBicho', id:'pinD',  label:'Diâmetro do pino',       unit:'mm', min:2, max:10, step:0.5, val:5 },
   { fs:'fsBicho', id:'pinL',  label:'Profundidade de cada furo', unit:'mm', min:2, max:10, step:0.5, val:4 },
   { fs:'fsBicho', id:'pinClr',label:'Folga do pino',          unit:'mm', min:0, max:0.6, step:0.05, val:0.2 },
+  { fs:'fsBicho', id:'baseD',  label:'Profundidade do rebaixo', unit:'mm', min:0.6, max:10, step:0.1, val:2 },
+  { fs:'fsBicho', id:'baseClr',label:'Folga em volta da base',  unit:'mm', min:0.05, max:0.8, step:0.05, val:0.2 },
   { fs:'fsKitItem', id:'dx', label:'Mover pro lado (pote selecionado)', unit:'mm', min:-200, max:200, step:1, val:0 },
   { fs:'fsKitItem', id:'dz', label:'Mover pra frente / trás', unit:'mm', min:-200, max:200, step:1, val:0 },
   { fs:'fsTray', kit:true, id:'gap',        label:'Espaço entre os potes', unit:'mm', min:0, max:60, step:1, val:8 },
@@ -335,7 +338,10 @@ function refreshVis() {
   $('fontRow').style.display = $('plFont').value === 'ttf' ? 'block' : 'none';
   $('fsPlacaSep').style.display = $('plSep').checked ? '' : 'none';
   const con = $('conOn').checked && $('animal').value !== 'none';
-  for (const id of ['conModeRow', 'row_pinD', 'row_pinL', 'row_pinClr']) $(id).style.display = con ? '' : 'none';
+  const base = $('conMode').value === 'base';
+  $('conModeRow').style.display = con ? '' : 'none';
+  for (const id of ['row_pinD', 'row_pinL', 'row_pinClr']) $(id).style.display = con && !base ? '' : 'none';
+  for (const id of ['row_baseD', 'row_baseClr']) $(id).style.display = con && base ? '' : 'none';
 }
 function renderTabs() {
   $('tabs').innerHTML = items.map((it, k) =>
@@ -713,6 +719,7 @@ function connInfo(p) { return connFull(p).con; }
 function connFull(p) {
   if (!wantsConn(p)) return { con: null, msg: '' };
   if (p.animal === 'file') return fileConn(p);
+  if (p.conMode === 'base') return shapeConn(p);
   const hr = Math.min(p.pinD / 2 + p.pinClr, 0.085 * p.animalH);   // raio do furo
   const d = Math.min(p.pinL, p.lidT - 1.2, p.animalH * 0.35);       // profundidade de cada furo
   return connOf(p, hr, d, 0, 0);
@@ -735,6 +742,142 @@ function buildFixedPin(c) {
   return outward([g])[0];
 }
 
+// ---- base encaixada: rebaixo na tampa com o contorno da parte de baixo do modelo
+const flatR = p => { const RL = fluteInfo(p).Rmax + p.over; return RL - Math.min(p.fillet, p.lidT * 0.7, RL * 0.3) - 1; };   // parte plana do topo da tampa
+const shapeCache = new Map();
+function shapeConn(p) {   // bichinhos do app
+  const key = [p.animal, p.animalH, p.baseD, p.baseClr, p.lidT, flatR(p).toFixed(2)].join('|');
+  if (shapeCache.has(key)) return shapeCache.get(key);
+  const keep = wantHole; wantHole = false;
+  let res;
+  try {
+    const arr = buildAnimal({ ...p, conOn: false }).map(a => (a.g.index ? a.g.toNonIndexed() : a.g).attributes.position.array);
+    const pos = new Float32Array(arr.reduce((n, a) => n + a.length, 0)); let o = 0;
+    for (const a of arr) { pos.set(a, o); o += a.length; }
+    res = makeShapeConn(p, pos, flatR(p));
+  } finally { wantHole = keep; }
+  if (shapeCache.size > 20) shapeCache.delete(shapeCache.keys().next().value);
+  shapeCache.set(key, res);
+  return res;
+}
+function makeShapeConn(p, pos, limit) {
+  const thick = plateThickness(pos, p.animalH), room = p.lidT - 1.2;
+  let d = Math.min(p.baseD, room), note = '';
+  if (d < p.baseD - 1e-6) note = ' (limitado pela espessura da tampa)';
+  if (thick && thick < d + 1e-6) { if (thick < d - 1e-6) note = ' (a altura da base)'; d = thick; }
+  if (d < 0.5) return { con: null, msg: thick && thick < 0.5 ? 'Sem rebaixo: a base desse modelo é fina demais. Aumente o modelo.' : 'Sem rebaixo: a tampa é fina demais. Aumente a espessura da tampa.' };
+  const loops = footprint(pos, d, p.baseClr);
+  let far = 0; for (const l of loops) for (const q of l) far = Math.max(far, Math.hypot(q.x, q.y));
+  if (!loops.length) return { con: null, msg: 'Sem rebaixo: não consegui achar a base desse modelo.' };
+  if (far > limit) return { con: null, msg: `Sem rebaixo: a base não cabe na parte plana da tampa (passa ${(far - limit).toFixed(1)} mm). Diminua o modelo ou aumente o pote.` };
+  return { con: { base: true, loops, d, L: d, thick, note }, msg: '' };
+}
+// altura da base: onde a área do corte horizontal cai de repente (0 = não tem base destacada)
+function plateThickness(pos, H) {
+  const st = 0.05, N = Math.floor(Math.min(H * 0.4, 12) / st), A = new Float64Array(N);
+  const Y = i => (i + 0.5) * st + 0.00123;
+  for (let t = 0; t < pos.length; t += 9) {
+    const lo = Math.min(pos[t + 1], pos[t + 4], pos[t + 7]), hi = Math.max(pos[t + 1], pos[t + 4], pos[t + 7]);
+    for (let i = Math.max(0, Math.ceil((lo - 0.00123) / st - 0.5)); i < N && Y(i) < hi; i++) {
+      const y = Y(i), c = []; let up = 0;
+      for (let k = 0; k < 3; k++) {
+        const a = t + 3 * k, b = t + 3 * ((k + 1) % 3), ya = pos[a + 1], yb = pos[b + 1];
+        if ((ya > y) === (yb > y)) continue;
+        const u = (y - ya) / (yb - ya); c.push(pos[a] + (pos[b] - pos[a]) * u, pos[a + 2] + (pos[b + 2] - pos[a + 2]) * u); if (yb > ya) up = c.length;
+      }
+      if (c.length < 4) continue;
+      A[i] += (c[0] * c[3] - c[2] * c[1]) / 2 * (up === 2 ? 1 : -1);   // sentido pela aresta que sobe
+    }
+  }
+  let top = 0; const w = Math.round(0.8 / st);
+  for (let i = 0; i + w < N; i++) {
+    const a = Math.abs(A[i]); if (a > top) top = a;
+    if (a >= top * 0.85 && Math.abs(A[i + w]) < a * 0.65) {   // começa a cair: acha o último nível ainda cheio
+      let j = i; while (j + 1 < N && Math.abs(A[j + 1]) >= top * 0.85) j++;
+      return (j + 1) * st;
+    }
+  }
+  return 0;
+}
+// contorno (visto de cima) de tudo que fica abaixo de y = d, aumentado pela folga
+function footprint(pos, d, clr) {
+  const T = [];   // triângulos em planta
+  let R = 0;
+  for (let t = 0; t < pos.length; t += 9) {
+    if (Math.min(pos[t + 1], pos[t + 4], pos[t + 7]) > d - 1e-4) continue;
+    const v = [0, 3, 6].map(k => [pos[t + k], pos[t + k + 1], pos[t + k + 2]]), q = [];
+    for (let k = 0; k < 3; k++) {
+      const a = v[k], b = v[(k + 1) % 3];
+      if (a[1] <= d) q.push(a[0], a[2]);
+      if ((a[1] <= d) !== (b[1] <= d)) { const u = (d - a[1]) / (b[1] - a[1]); q.push(a[0] + (b[0] - a[0]) * u, a[2] + (b[2] - a[2]) * u); }
+    }
+    for (let k = 2; k + 1 < q.length; k += 2) if (k + 3 < q.length) T.push(q[0], q[1], q[k], q[k + 1], q[k + 2], q[k + 3]);
+    for (let k = 0; k < q.length; k += 1) R = Math.max(R, Math.abs(q[k]));
+  }
+  if (!T.length) return [];
+  // distância até o triângulo em planta (negativa dentro)
+  const seg = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz, u = l ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l)) : 0; return Math.hypot(ax + u * dx - x, az + u * dz - z); };
+  const dist = (i, x, z) => {
+    const ax = T[i], az = T[i + 1], bx = T[i + 2], bz = T[i + 3], cx = T[i + 4], cz = T[i + 5];
+    const m = Math.min(seg(x, z, ax, az, bx, bz), seg(x, z, bx, bz, cx, cz), seg(x, z, cx, cz, ax, az));
+    const s1 = (bx - ax) * (z - az) - (bz - az) * (x - ax), s2 = (cx - bx) * (z - bz) - (cz - bz) * (x - bx), s3 = (ax - cx) * (z - cz) - (az - cz) * (x - cx);
+    return (s1 > 0 && s2 > 0 && s3 > 0) || (s1 < 0 && s2 < 0 && s3 < 0) ? -m : m;
+  };
+  const step = Math.min(0.5, Math.max(0.12, R / 160)), org = -R - clr - 2 * step, N = Math.ceil(-2 * org / step) + 1, G = new Float32Array(N * N).fill(1e3), pad = clr + step;
+  const near = new Map();   // célula grossa -> triângulos, pra refinar o contorno
+  const C = 8, put = (i, j, t) => { const k = i * 4096 + j; let a = near.get(k); if (!a) near.set(k, a = []); if (a[a.length - 1] !== t) a.push(t); };
+  for (let t = 0; t < T.length; t += 6) {
+    const g = v => (v - org) / step;
+    const i0 = Math.max(0, Math.floor(g(Math.min(T[t], T[t + 2], T[t + 4]) - pad))), i1 = Math.min(N - 1, Math.ceil(g(Math.max(T[t], T[t + 2], T[t + 4]) + pad)));
+    const j0 = Math.max(0, Math.floor(g(Math.min(T[t + 1], T[t + 3], T[t + 5]) - pad))), j1 = Math.min(N - 1, Math.ceil(g(Math.max(T[t + 1], T[t + 3], T[t + 5]) + pad)));
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const v = dist(t, org + i * step, org + j * step); if (v < G[i * N + j]) G[i * N + j] = v; }
+    for (let i = i0 >> 3; i <= i1 >> 3; i++) for (let j = j0 >> 3; j <= j1 >> 3; j++) put(i, j, t);
+  }
+  // contorno no nível da folga (marching squares), com cada ponto refinado na distância exata
+  const inn = (i, j) => G[i * N + j] < clr, pts = new Map(), next = new Map();
+  const cross = (i, j, v) => {   // aresta da grade: (i,j)->(i+1,j) ou, v, (i,j)->(i,j+1)
+    const key = (i * N + j) * 2 + v; if (pts.has(key)) return key;
+    let a = [org + i * step, org + j * step], b = [a[0] + (v ? 0 : step), a[1] + (v ? step : 0)]; if (!inn(i, j)) [a, b] = [b, a];
+    const L = near.get((i >> 3) * 4096 + (j >> 3)) || [];
+    for (let n = 0; n < 12; n++) { const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2; let hit = false; for (const t of L) if (dist(t, x, z) < clr) { hit = true; break; } if (hit) a = [x, z]; else b = [x, z]; }
+    pts.set(key, new THREE.Vector2((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)); return key;
+  };
+  for (let i = 0; i + 1 < N; i++) for (let j = 0; j + 1 < N; j++) {
+    const a = inn(i, j), b = inn(i + 1, j), c = inn(i + 1, j + 1), e = inn(i, j + 1), m = a + 2 * b + 4 * c + 8 * e;
+    if (!m || m === 15) continue;
+    const B = () => cross(i, j, 0), Rr = () => cross(i + 1, j, 1), Tt = () => cross(i, j + 1, 0), Lf = () => cross(i, j, 1), go = (x, y) => next.set(x, y);   // lado de dentro à esquerda
+    switch (m) {
+      case 1: go(B(), Lf()); break; case 2: go(Rr(), B()); break; case 3: go(Rr(), Lf()); break; case 4: go(Tt(), Rr()); break;
+      case 5: go(B(), Rr()); go(Tt(), Lf()); break; case 6: go(Tt(), B()); break; case 7: go(Tt(), Lf()); break; case 8: go(Lf(), Tt()); break;
+      case 9: go(B(), Tt()); break; case 10: go(Rr(), Tt()); go(Lf(), B()); break; case 11: go(Rr(), Tt()); break; case 12: go(Lf(), Rr()); break;
+      case 13: go(B(), Rr()); break; case 14: go(Lf(), B()); break;
+    }
+  }
+  const loops = [];
+  while (next.size) {
+    const s0 = next.keys().next().value, l = []; let k = s0;
+    while (next.has(k)) { const n = next.get(k); next.delete(k); l.push(pts.get(k)); k = n; }
+    if (l.length > 3) loops.push(simplify(l, 0.012));
+  }
+  // só os contornos de fora: buraco no meio da base não vira ilha no rebaixo
+  const out = loops.filter(l => l.length > 2 && THREE.ShapeUtils.area(l) > 0);
+  return out.filter(l => !out.some(o => o !== l && pointInPoly([l[0].x, l[0].y], o.map(q => [q.x, q.y]))));
+}
+// tira pontos alinhados (tolerância em mm)
+function simplify(l, tol) {
+  let a = 0, b = 0; l.forEach((q, i) => { if (q.x < l[a].x) a = i; }); l = [...l.slice(a), ...l.slice(0, a)];
+  l.forEach((q, i) => { if (q.distanceTo(l[0]) > l[b].distanceTo(l[0])) b = i; });
+  l.push(l[0]);
+  const keep = new Uint8Array(l.length); keep[0] = keep[b] = keep[l.length - 1] = 1;
+  const st = [[0, b], [b, l.length - 1]];
+  while (st.length) {
+    const [i, j] = st.pop(), A = l[i], D = l[j].clone().sub(A), L2 = D.lengthSq(); let m = -1, mx = tol;
+    for (let k = i + 1; k < j; k++) { const u = L2 ? Math.max(0, Math.min(1, ((l[k].x - A.x) * D.x + (l[k].y - A.y) * D.y) / L2)) : 0, e = Math.hypot(A.x + u * D.x - l[k].x, A.y + u * D.y - l[k].y); if (e > mx) { mx = e; m = k; } }
+    if (m > 0) { keep[m] = 1; st.push([i, m], [m, j]); }
+  }
+  return l.filter((q, i) => keep[i] && i < l.length - 1);
+}
+
 // ---- encaixe em modelo importado
 let CSG = null, csgP = null, csgErr = '';
 function loadCSG() {
@@ -745,14 +888,13 @@ function loadCSG() {
 const connCache = new WeakMap();   // modelo importado -> Map(chave -> { con, msg, cut })
 let connWait = null, connForce = false;
 function fileConn(p) {
-  const loose = p.conMode !== 'fixed';
+  const base = p.conMode === 'base', loose = !base && p.conMode !== 'fixed';
   if (loose && !CSG) {
     if (csgErr) return { con: null, msg: csgErr };
     loadCSG(); return { con: null, msg: 'Preparando o encaixe…', busy: true };
   }
-  const { Rmax } = fluteInfo(p), RL = Rmax + p.over;
-  const limit = RL - Math.min(p.fillet, p.lidT * 0.7, RL * 0.3) - 1;   // parte plana do topo da tampa
-  const key = [p.animalH, p.pinD, p.pinL, p.pinClr, p.lidT, limit.toFixed(2), loose].join('|');
+  const limit = flatR(p);
+  const key = [p.animalH, ...(base ? [p.baseD, p.baseClr] : [p.pinD, p.pinL, p.pinClr]), p.lidT, limit.toFixed(2), p.conMode].join('|');
   let m = connCache.get(p.uploaded); if (!m) connCache.set(p.uploaded, m = new Map());
   if (m.has(key)) return m.get(key);
   // modelo pesado: espera parar de mexer nos controles antes de calcular
@@ -763,13 +905,13 @@ function fileConn(p) {
     return { con: null, msg: 'Calculando o encaixe…', busy: true };
   }
   let res;
-  try { res = makeFileConn(p, limit, loose); }
-  catch (e) { console.error(e); res = { con: null, msg: 'Sem encaixe: não consegui furar esse modelo. Use o “pino preso no bichinho”.' }; }
+  try { res = base ? makeShapeConn(p, fileTris(p).pos, limit) : makeFileConn(p, limit, loose); }
+  catch (e) { console.error(e); res = { con: null, msg: base ? 'Sem rebaixo: não consegui ler a base desse modelo.' : 'Sem encaixe: não consegui furar esse modelo. Use o “pino preso no bichinho”.' }; }
   if (m.size > 5) m.delete(m.keys().next().value);
   m.set(key, res);
   return res;
 }
-function makeFileConn(p, limit, loose) {
+function fileTris(p) {
   // junta as partes (cores) numa malha só, já na escala final, com o índice da parte em cada triângulo
   const geos = p.uploaded.map(u => u.g.index ? u.g.toNonIndexed() : u.g);
   const box = new THREE.Box3();
@@ -785,6 +927,10 @@ function makeFileConn(p, limit, loose) {
   const vol0 = signedVolume([mk(pos)]);
   if (vol0 < 0) for (let i = 0; i < pos.length; i += 9) for (let c = 0; c < 3; c++) { const t = pos[i + 3 + c]; pos[i + 3 + c] = pos[i + 6 + c]; pos[i + 6 + c] = t; }
 
+  return { pos, mat, F, vol0 };
+}
+function makeFileConn(p, limit, loose) {
+  const { pos, mat, F, vol0 } = fileTris(p);
   const dMax = Math.min(p.pinL, p.lidT - 1.2, p.animalH * 0.35), want = p.pinD / 2 + p.pinClr;
   let seat = null, d = dMax;
   for (const q of [1, 0.75, 0.5]) {
@@ -939,7 +1085,7 @@ function buildLid(p) {
   const Rp = Ri - p.clear;
   const pw = Math.min(1.8, Math.max(0.8, Rp * 0.15));
   const ch = Math.min(0.6, T * 0.1);
-  const off = con && Math.hypot(con.x, con.z) > 1e-6;   // furo fora do centro: topo e furo feitos à parte
+  const off = con && (con.base || Math.hypot(con.x, con.z) > 1e-6);   // furo fora do centro: topo e furo feitos à parte
   const pts = off ? [] : con
     ? [new THREE.Vector2(0, T - con.d), new THREE.Vector2(con.hr, T - con.d), new THREE.Vector2(con.hr, T)]
     : [new THREE.Vector2(0, T)];
@@ -959,17 +1105,20 @@ function buildLid(p) {
   const R0 = pts[0].x, side = new THREE.LatheGeometry(pts, 180);
   if (signedVolume([new THREE.LatheGeometry([new THREE.Vector2(0, T), ...pts], 180)]) < 0) flip(side);
   const ringPts = (r, n, x, z) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return new THREE.Vector2(x + r * Math.sin(a), z + r * Math.cos(a)); });
-  const rim = ringPts(R0, 180, 0, 0), hole = ringPts(con.hr, 48, con.x, con.z), all = [...rim, ...hole], v = [], yb = T - con.d;
+  const rim = ringPts(R0, 180, 0, 0), holes = con.base ? con.loops : [ringPts(con.hr, 48, con.x, con.z)], all = [...rim, ...holes.flat()], v = [], yb = T - con.d;
   const tri = (a, b, c, n) => {   // orienta cada triângulo pela direção n
     const q = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a));
     for (const w of q.dot(n) >= 0 ? [a, b, c] : [a, c, b]) v.push(w.x, w.y, w.z);
   };
-  const at = (q, y) => new THREE.Vector3(q.x, y, q.y), up = new THREE.Vector3(0, 1, 0), mid = new THREE.Vector2(con.x, con.z);
-  for (const f of THREE.ShapeUtils.triangulateShape(rim, [hole])) tri(at(all[f[0]], T), at(all[f[1]], T), at(all[f[2]], T), up);
-  for (let i = 0; i < 48; i++) {
-    const a = hole[i], b = hole[(i + 1) % 48], n = new THREE.Vector3(mid.x - a.x, 0, mid.y - a.y);
-    tri(at(a, T), at(b, T), at(b, yb), n); tri(at(a, T), at(b, yb), at(a, yb), n);
-    tri(at(a, yb), at(b, yb), at(mid, yb), up);
+  const at = (q, y) => new THREE.Vector3(q.x, y, q.y), up = new THREE.Vector3(0, 1, 0);
+  for (const f of THREE.ShapeUtils.triangulateShape(rim, holes)) tri(at(all[f[0]], T), at(all[f[1]], T), at(all[f[2]], T), up);
+  for (const hole of holes) {
+    const sg = Math.sign(THREE.ShapeUtils.area(hole));
+    for (let i = 0; i < hole.length; i++) {
+      const a = hole[i], b = hole[(i + 1) % hole.length], n = new THREE.Vector3(-(b.y - a.y) * sg, 0, (b.x - a.x) * sg);   // pra dentro do rebaixo
+      tri(at(a, T), at(b, T), at(b, yb), n); tri(at(a, T), at(b, yb), at(a, yb), n);
+    }
+    for (const f of THREE.ShapeUtils.triangulateShape(hole, [])) tri(at(hole[f[0]], yb), at(hole[f[1]], yb), at(hole[f[2]], yb), up);
   }
   return outward([side, mk(v)]);
 }
@@ -1092,7 +1241,7 @@ function buildAnimal(p) {
   const s = p.animalH / (box.max.y - box.min.y);
   const isFile = p.animal === 'file';
   const cx = isFile ? (box.max.x + box.min.x) / 2 : 0, cz = isFile ? (box.max.z + box.min.z) / 2 : 0;
-  const con = connInfo(p);
+  const ci = connInfo(p), con = ci && !ci.base ? ci : null;   // base encaixada não fura o bichinho
   for (const pt of parts) {
     pt.g.translate(-cx, -box.min.y, -cz);
     pt.g.scale(s, s, s);
@@ -1299,6 +1448,8 @@ $('modelFile').addEventListener('change', e => {
   f.arrayBuffer().then(buf => new Promise(r => setTimeout(() => r(buf), 50))).then(buf => {
     it.fileBuf = buf; it.fileName = f.name;
     loadModelInto(it);
+    // modelo que já vem com uma base reta: escolhe a base encaixada
+    try { if (it.uploaded && it.conOn && plateThickness(fileTris(it).pos, it.animalH) >= 0.5) { it.conMode = 'base'; if (items[active] === it) { $('conMode').value = 'base'; refreshVis(); } } } catch (err) { console.error(err); }
     if (items[active] === it) { $('fileStatus').textContent = it.fileMsg; $('swatches').innerHTML = it.swatches; }
     e.target.value = '';
     schedule();
@@ -1462,12 +1613,14 @@ function buildItem(p, k, kit, pos) {
     add(lidG, lid, C.lid);
     const cf = connFull(p), con = cf.con;
     conMsg = cf.msg; conBusy = !!cf.busy;
-    wantHole = !!con && !con.fixed;
+    wantHole = !!con && !con.fixed && !con.base;
     animal = buildAnimal(p);
     for (const a of animal) add(animG, [a.g], partColor(p, a));
-    animG.position.y = con ? p.lidT + (kit.explode ? con.L + 6 : 0) : p.lidT - 0.3;
-    if (con) pinInfo = { d: con.r * 2, L: con.fixed ? con.d - 0.3 : con.L, fixed: con.fixed };
-    if (con && !con.fixed) {
+    const sink = con && con.base ? con.d : 0;
+    animG.position.y = con ? p.lidT - sink + (kit.explode ? con.L + 6 : 0) : p.lidT - 0.3;
+    if (sink) pinInfo = { base: true, sink, note: con.note, thick: con.thick };
+    else if (con) pinInfo = { d: con.r * 2, L: con.fixed ? con.d - 0.3 : con.L, fixed: con.fixed };
+    if (con && !con.fixed && !con.base) {
       pin = buildPin(con);
       pin.forEach(x => x.translate(con.x, p.lidT - con.d + 0.3, con.z));
       add(lidG, pin, C.pin);
@@ -1614,7 +1767,9 @@ function rebuild() {
   }
   const b = built[active], p = b.p, fi = b.fi;
   $('warn').textContent = [b.msg, trayMsg].filter(Boolean).join(' ');
-  $('conStatus').textContent = b.conMsg || (b.pinInfo
+  $('conStatus').textContent = b.conMsg || (b.pinInfo && b.pinInfo.base
+    ? `Rebaixo de ${b.pinInfo.sink.toFixed(1)} mm na tampa, no formato da base${b.pinInfo.note}.` + (b.pinInfo.thick ? '' : ' Esse modelo não tem uma base reta destacada: usei o contorno da parte de baixo.')
+    : b.pinInfo
     ? `Pino de Ø ${b.pinInfo.d.toFixed(1)} × ${b.pinInfo.L.toFixed(1)} mm` + (b.pinInfo.fixed ? ', já preso no bichinho (pode precisar de suporte na impressão).' : ', impresso à parte.') : '');
   $('conStatus').style.color = b.conMsg && !b.conBusy ? '#e0654a' : '';
   const vol = Math.PI * fi.Ri * fi.Ri * (p.height - p.floor) / 1000;
@@ -1623,7 +1778,7 @@ function rebuild() {
     `<b>Ø externo:</b> ${p.diam.toFixed(1)} mm &nbsp; <b>Ø interno:</b> ${(fi.Ri * 2).toFixed(1)} mm<br>` +
     `<b>Gomos:</b> ${fi.n} &nbsp; <b>Volume interno:</b> ${vol.toFixed(0)} ml<br>` +
     (b.pl.plaque ? `<b>Plaquinha:</b> ${b.pl.w.toFixed(1)} × ${b.pl.h.toFixed(1)} mm` + (b.pl.pocket ? ` (separada, ${b.pl.thick.toFixed(1)} mm de espessura; rebaixo de ${b.pl.pocket.depth.toFixed(1)} mm)` : '') + '<br>' : '') +
-    (p.hasLid ? `<b>Ø tampa:</b> ${(p.diam + 2 * p.over).toFixed(1)} mm &nbsp; <b>Altura total:</b> ${(p.height + p.lidT + (b.animal.length ? p.animalH : 0)).toFixed(0)} mm` : 'Sem tampa') +
+    (p.hasLid ? `<b>Ø tampa:</b> ${(p.diam + 2 * p.over).toFixed(1)} mm &nbsp; <b>Altura total:</b> ${(p.height + p.lidT + (b.animal.length ? p.animalH - (b.pinInfo && b.pinInfo.sink || 0) : 0)).toFixed(0)} mm` : 'Sem tampa') +
     trayInfo;
   if (needFit) { needFit = false; fitCamera(); }
   autosave();
@@ -1931,13 +2086,14 @@ $('exAnimal').onclick = () => {
   writeSTL(dropToBed(B().animal.map(x => x.g.clone())), `${pre()}bichinho_${B().p.animal}_${Math.round(B().p.animalH)}mm.stl`);
 };
 $('exPin').onclick = () => {
+  if (B().pinInfo && B().pinInfo.base) return alert('Nesse tipo de encaixe não tem pino: a base entra direto na tampa.');
   if (B().pinInfo && B().pinInfo.fixed) return alert('O pino já faz parte do bichinho. Baixe o Bichinho STL.');
   if (!B().pin.length) return alert(B().conMsg || 'Ligue o “Encaixe do bichinho na tampa” (precisa de tampa e bichinho).');
   writeSTL(dropToBed(B().pin.map(x => x.clone())), `${pre()}pino_conector.stl`);
 };
 $('exLidAnimal').onclick = () => {
   if (!B().lid.length) return alert('Esse pote está sem tampa.');
-  const y = B().p.lidT - 0.3;
+  const y = B().p.lidT - (B().pinInfo && B().pinInfo.sink ? B().pinInfo.sink + 0.05 : 0.3);
   writeSTL(dropToBed([...B().lid.map(x => x.clone()), ...B().animal.map(x => x.g.clone().translate(0, y, 0)), ...B().pin.map(x => x.clone())]), `${pre()}tampa_bichinho_${tag(B().p)}.stl`);
 };
 $('exTray').onclick = () => {
@@ -2042,7 +2198,7 @@ ${objXml.join('\n')}
   alert('Cores no arquivo (ordem dos filamentos):\n' + colors.map((col, i) => `${i + 1}: ${col}`).join('\n'));
 };
 
-window.__dbg = { getLayout: () => layout(readKit()), getBuilt: () => built, getTray: () => tray, getItems: () => items, rebuild, schedule, loadModelInto, meshXML, signedVolume, parse3MF, paintState };
+window.__dbg = { getLayout: () => layout(readKit()), getBuilt: () => built, getTray: () => tray, getItems: () => items, rebuild, schedule, loadModelInto, connFull, footprint, plateThickness, select, makeShapeConn, buildLid, meshXML, signedVolume, parse3MF, paintState };
 </script>
 
 </body>
